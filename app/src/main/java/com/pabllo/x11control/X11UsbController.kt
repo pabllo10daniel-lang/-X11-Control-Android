@@ -20,7 +20,7 @@ object X11UsbController {
         val connection = manager.openDevice(device)
             ?: return UsbInspectionResult("Não foi possível abrir o dispositivo USB.", "O Android não concedeu acesso à interface USB.")
 
-        connection.use {
+        try {
             val candidates = (0 until device.interfaceCount)
                 .map { device.getInterface(it) }
                 .filter { it.interfaceClass == UsbConstants.USB_CLASS_HID }
@@ -97,6 +97,8 @@ object X11UsbController {
                 "O USB foi reconhecido, mas o protocolo do X11 não respondeu na interface testada.",
                 describeInterfaces(device) + "\n\n" + attempts.joinToString("\n")
             )
+        } finally {
+            connection.close()
         }
     }
 
