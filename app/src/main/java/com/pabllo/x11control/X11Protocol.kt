@@ -121,11 +121,11 @@ object X11Protocol {
     }
 
     fun parseBatteryEvent(report: ByteArray): Pair<Int, Boolean>? {
-        if (report.size < 5 || report[0].toInt() and 0xFF != 0x03 ||
-            report[1].toInt() and 0xFF != 0x55 || report[2].toInt() and 0xFF != 0x40) return null
+        if (report.size < 5 || (report[0].toInt() and 0xFF) != 0x03 ||
+            (report[1].toInt() and 0xFF) != 0x55 || (report[2].toInt() and 0xFF) != 0x40) return null
         val percent = report[4].toInt() and 0xFF
         if (percent !in 0..100) return null
-        return percent to (report[3].toInt() and 0xFF == 3)
+        return percent to ((report[3].toInt() and 0xFF) == 3)
     }
 
     private fun dpiToStep(dpi: Int): Int {
