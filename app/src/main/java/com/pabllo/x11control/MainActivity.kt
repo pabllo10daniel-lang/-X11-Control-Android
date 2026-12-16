@@ -74,7 +74,10 @@ class MainActivity : ComponentActivity() {
                         status = status,
                         details = details,
                         busy = busy,
-                        onScan = ::scanForReceiver
+                        onScan = ::scanForReceiver,
+                        onApplyPolling = ::applyPolling,
+                        onApplyDpi = ::applyDefaultDpi,
+                        onApplyLighting = ::applyLighting
                     )
                 }
             }
@@ -120,6 +123,53 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+
+    private fun withAuthorizedX11(action: (UsbDevice) -> UsbInspectionResult) {
+        val device = usbManager.deviceList.values.firstOrNull {
+            it.vendorId == X11UsbController.VID &&
+                (it.productId == X11UsbController.PID_RECEIVER || it.productId == X11UsbController.PID_WIRED)
+        }
+        if (device == null) {
+            status = "Conecte o receptor X11 por OTG antes de aplicar uma configuração."
+            return
+        }
+        if (!usbManager.hasPermission(device)) {
+            status = "Autorize o acesso USB e tente novamente."
+            scanForReceiver()
+            return
+        }
+        busy = true
+        status = "Enviando configuração e verificando a resposta do mouse..."
+        Thread {
+            val result = action(device)
+            runOnUiThread {
+                status = result.status
+                details = result.details
+                busy = false
+            }
+        }.start()
+    }
+
+    private fun applyPolling(hz: Int) {
+        withAuthorizedX11 { device -> X11UsbController.setPollingRate(usbManager, device, hz) }
+    }
+
+    private fun applyDefaultDpi() {
+        withAuthorizedX11 { device ->
+            X11UsbController.setDpiStages(
+                usbManager, device,
+                stages = listOf(800, 1600, 2400, 3200, 5000, 22000),
+                activeStage = 2,
+                angleSnap = false,
+                rippleControl = false
+            )
+        }
+    }
+
+    private fun applyLighting(mode: Int) {
+        withAuthorizedX11 { device -> X11UsbController.setLighting(usbManager, device, mode = mode, debounce = 4) }
+    }
+
     private fun inspectDevice(device: UsbDevice) {
         busy = true
         status = "Receptor reconhecido. Lendo identificação e configurações..."
@@ -147,7 +197,10 @@ private fun X11Dashboard(
     status: String,
     details: String,
     busy: Boolean,
-    onScan: () -> Unit
+    onScan: () -> Unit,
+    onApplyPolling: (Int) -> Unit,
+    onApplyDpi: () -> Unit,
+    onApplyLighting: (Int) -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxSize().padding(20.dp),
