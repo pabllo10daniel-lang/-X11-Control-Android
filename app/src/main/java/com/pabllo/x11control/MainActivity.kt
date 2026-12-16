@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -275,7 +276,7 @@ private fun X11Dashboard(
                         val parsed = dpiValues.map { it.toIntOrNull() }
                         if (parsed.all { it != null }) onApplyDpi(parsed.filterNotNull(), angleSnap, rippleControl)
                     },
-                    enabled = !busy && dpiValues.all { it.toIntOrNull() in 50..22000 },
+                    enabled = !busy && dpiValues.all { value -> value.toIntOrNull()?.let { it in 50..22000 } == true },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Aplicar DPI e ajustes") }
             }
