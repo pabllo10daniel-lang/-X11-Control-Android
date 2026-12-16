@@ -10,8 +10,11 @@ Aplicativo Android nativo em Kotlin para o Attack Shark X11, usando o receptor 2
 - [x] Solicitação de permissão USB ao Android
 - [x] Identificação do X11 pelo model ID 0x55 e leitura inicial dos relatórios HID
 - [ ] Validar a leitura em um Galaxy S10 Plus com o receptor físico
-- [ ] Implementar e validar gravação de DPI, polling, iluminação e botões
+- [x] Construir relatórios HID para DPI, polling, iluminação/debounce e mapa de botões
+- [x] Implementar gravação com releitura de confirmação para DPI, polling e iluminação
+- [ ] Implementar gravação do mapa de botões com confirmação ACK do receptor
 - [ ] Adicionar perfis locais e backup/restauração
+- [ ] Testar leitura e gravação no Galaxy S10 Plus com o receptor físico
 - [ ] Testar o APK final em hardware real
 
 ## Recursos planejados
@@ -23,7 +26,7 @@ Aplicativo Android nativo em Kotlin para o Attack Shark X11, usando o receptor 2
 - Bateria e estado de carregamento, quando o receptor enviar o evento
 - Debounce, Angle Snap e Ripple Control
 - Perfis locais (o X11 não mantém perfis múltiplos no próprio mouse)
-- Macros: não incluídas na primeira versão; exigem implementação e teste próprios
+- Macros: não incluídas; a implementação de referência consultada também não oferece macros prontas para o X11
 
 ## Protocolo e segurança
 
