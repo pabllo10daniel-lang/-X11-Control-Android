@@ -96,7 +96,7 @@ object X11Protocol {
         report[2] = 0x01
         report[3] = (mode shl 4).toByte()
         report[4] = ((deepSleepMinutes and 0xF0) or (9 - speed)).toByte()
-        report[5] = ((deepSleepMinutes shl 4) or if (mode == 1 || mode == 5) brightness else 8).toByte()
+        report[5] = (((deepSleepMinutes and 0x0F) shl 4) or if (mode == 1 || mode == 5) brightness else 8).toByte()
         report[6] = red.toByte()
         report[7] = green.toByte()
         report[8] = blue.toByte()
@@ -143,8 +143,8 @@ object X11Protocol {
         return when {
             step <= 200 -> sensorCodes[step] to 0
             step <= 220 -> sensorCodes[step] to 1
-            step <= 300 -> sensorCodes[step - 100] to 0x02
-            else -> kotlin.math.round((100.0 * (step - 100)) / (42.55 * 4.0)).toInt() to 0x03
+            step <= 300 -> sensorCodes[step - 100] to 0
+            else -> kotlin.math.round((100.0 * (step - 100)) / (42.55 * 4.0)).toInt() to 1
         }
     }
 
