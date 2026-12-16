@@ -40,15 +40,15 @@ object X11UsbController {
                 }
 
                 try {
-                    val identity = readFeature(connection, usbInterface, 0x0B, 0)
-                    if (identity == null) {
-                        attempts += "Interface ${usbInterface.id}: handshake HID não respondeu."
+                    // O model ID 0x55 chega no relatório interrupt-IN 03 55,
+                    // não no relatório de versão 0x0B.
+                    if (!readModelEvent(connection, usbInterface)) {
+                        attempts += "Interface ${usbInterface.id}: não recebeu o evento de identificação 03 55."
                         continue
                     }
-
-                    val modelId = identity.getOrNull(2)?.toInt()?.and(0xFF)
-                    if (modelId != 0x55) {
-                        attempts += "Interface ${usbInterface.id}: identificador recebido 0x%02X (não é X11 padrão).".format(modelId ?: 0)
+                    val version = readFeature(connection, usbInterface, 0x0B, 0)
+                    if (version == null || version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08) {
+                        attempts += "Interface ${usbInterface.id}: evento X11 recebido, mas versão HID não foi validada."
                         continue
                     }
 
@@ -169,8 +169,9 @@ object X11UsbController {
             for (usbInterface in interfaces) {
                 if (!connection.claimInterface(usbInterface, true)) continue
                 try {
-                    val identity = readFeature(connection, usbInterface, 0x0B, 0)
-                    if (identity?.getOrNull(2)?.toInt()?.and(0xFF) != 0x55) continue
+                    if (!readModelEvent(connection, usbInterface)) continue
+                    val version = readFeature(connection, usbInterface, 0x0B, 0)
+                    if (version == null || version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08) continue
 
                     val reportId = report[0].toInt() and 0xFF
                     if (!setFeature(connection, usbInterface, reportId, report)) {
@@ -204,6 +205,31 @@ object X11UsbController {
         } finally {
             connection.close()
         }
+    }
+
+    private fun readModelEvent(
+        connection: UsbDeviceConnection,
+        usbInterface: UsbInterface
+    ): Boolean {
+        val inputEndpoints = (0 until usbInterface.endpointCount)
+            .map { usbInterface.getEndpoint(it) }
+            .filter {
+                it.direction == UsbConstants.USB_DIR_IN &&
+                    it.type == UsbConstants.USB_ENDPOINT_XFER_INT
+            }
+        for (endpoint in inputEndpoints) {
+            val buffer = ByteArray(maxOf(endpoint.maxPacketSize, 16))
+            val deadline = System.currentTimeMillis() + 2500L
+            while (System.currentTimeMillis() < deadline) {
+                val count = connection.bulkTransfer(endpoint, buffer, buffer.size, 250)
+                if (count >= 3 &&
+                    (buffer[0].toInt() and 0xFF) == 0x03 &&
+                    (buffer[1].toInt() and 0xFF) == 0x55) {
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     private fun readFeature(
