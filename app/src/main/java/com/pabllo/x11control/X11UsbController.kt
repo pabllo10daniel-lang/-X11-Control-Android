@@ -102,6 +102,110 @@ object X11UsbController {
         }
     }
 
+
+    fun setPollingRate(manager: UsbManager, device: UsbDevice, hz: Int): UsbInspectionResult {
+        val report = try {
+            X11Protocol.pollingReport(hz)
+        } catch (error: IllegalArgumentException) {
+            return UsbInspectionResult("Polling rate inválido.", error.message ?: "Valor não suportado.")
+        }
+        return applyAndVerify(manager, device, report)
+    }
+
+    fun setDpiStages(
+        manager: UsbManager,
+        device: UsbDevice,
+        stages: List<Int>,
+        activeStage: Int,
+        angleSnap: Boolean,
+        rippleControl: Boolean
+    ): UsbInspectionResult {
+        val colors = listOf(
+            intArrayOf(255, 0, 0), intArrayOf(0, 255, 0), intArrayOf(0, 0, 255),
+            intArrayOf(255, 255, 0), intArrayOf(0, 255, 255), intArrayOf(255, 0, 255)
+        )
+        val report = try {
+            X11Protocol.dpiReport(stages, activeStage, angleSnap, rippleControl, colors)
+        } catch (error: IllegalArgumentException) {
+            return UsbInspectionResult("Configuração de DPI inválida.", error.message ?: "Confira os valores.")
+        }
+        return applyAndVerify(manager, device, report)
+    }
+
+    fun setLighting(
+        manager: UsbManager,
+        device: UsbDevice,
+        mode: Int,
+        red: Int = 0,
+        green: Int = 255,
+        blue: Int = 0,
+        debounce: Int = 4
+    ): UsbInspectionResult {
+        val report = try {
+            X11Protocol.lightingReport(
+                mode = mode, speed = 6, brightness = 8,
+                red = red, green = green, blue = blue,
+                sleepMinutes = 1, deepSleepMinutes = 10, debounce = debounce
+            )
+        } catch (error: IllegalArgumentException) {
+            return UsbInspectionResult("Configuração de iluminação inválida.", error.message ?: "Confira os valores.")
+        }
+        return applyAndVerify(manager, device, report)
+    }
+
+    private fun applyAndVerify(
+        manager: UsbManager,
+        device: UsbDevice,
+        report: ByteArray
+    ): UsbInspectionResult {
+        val connection = manager.openDevice(device)
+            ?: return UsbInspectionResult("Não foi possível abrir o dispositivo USB.", "Confira a permissão USB do Android.")
+        try {
+            val interfaces = (0 until device.interfaceCount)
+                .map { device.getInterface(it) }
+                .filter { it.interfaceClass == UsbConstants.USB_CLASS_HID }
+                .sortedBy { if (it.id == 2) 0 else 1 }
+
+            for (usbInterface in interfaces) {
+                if (!connection.claimInterface(usbInterface, true)) continue
+                try {
+                    val identity = readFeature(connection, usbInterface, 0x0B, 0)
+                    if (identity?.getOrNull(2)?.toInt()?.and(0xFF) != 0x55) continue
+
+                    val reportId = report[0].toInt() and 0xFF
+                    if (!setFeature(connection, usbInterface, reportId, report)) {
+                        return UsbInspectionResult("O Android não conseguiu enviar o comando USB.", "A transferência HID foi recusada.")
+                    }
+
+                    val actual = readFeature(connection, usbInterface, reportId, 1)
+                        ?: return UsbInspectionResult("Comando enviado, mas não foi possível reler a configuração.", "O receptor não respondeu à leitura de confirmação.")
+                    val matches = when (reportId) {
+                        0x06 -> actual.getOrNull(3) == report.getOrNull(3)
+                        0x05 -> actual.copyOfRange(3, 11).contentEquals(report.copyOfRange(3, 11))
+                        0x04 -> actual.copyOfRange(3, 52).contentEquals(report.copyOfRange(3, 52))
+                        else -> false
+                    }
+                    val name = when (reportId) {
+                        0x04 -> "DPI, Angle Snap e Ripple Control"
+                        0x05 -> "iluminação e debounce"
+                        0x06 -> "polling rate"
+                        else -> "configuração"
+                    }
+                    return if (matches) {
+                        UsbInspectionResult("Configuração aplicada e confirmada por leitura.", "$name foi relido do X11 e corresponde ao valor enviado.")
+                    } else {
+                        UsbInspectionResult("O comando foi enviado, mas a leitura não correspondeu.", "A alteração não foi confirmada. O aplicativo não repetiu o comando.")
+                    }
+                } finally {
+                    connection.releaseInterface(usbInterface)
+                }
+            }
+            return UsbInspectionResult("O dispositivo não foi identificado como Attack Shark X11.", "A gravação foi bloqueada porque o model ID 0x55 não foi confirmado.")
+        } finally {
+            connection.close()
+        }
+    }
+
     private fun readFeature(
         connection: UsbDeviceConnection,
         usbInterface: UsbInterface,
