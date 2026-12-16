@@ -1,104 +1,184 @@
 package com.pabllo.x11control
 
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 class MainActivity : ComponentActivity() {
     private val usbManager by lazy { getSystemService(USB_SERVICE) as UsbManager }
+    private var status by mutableStateOf("Conecte o receptor 2.4 GHz do X11 usando um adaptador OTG.")
+    private var details by mutableStateOf("Aguardando dispositivo.")
+    private var busy by mutableStateOf(false)
+
+    private val permissionAction by lazy { "$packageName.USB_PERMISSION" }
+    private val permissionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != permissionAction) return
+            val device = if (Build.VERSION.SDK_INT >= 33) {
+                intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
+            }
+            if (device == null) {
+                status = "Não foi possível identificar o dispositivo USB."
+                busy = false
+            } else if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
+                inspectDevice(device)
+            } else {
+                status = "Permissão USB negada. Autorize o acesso quando o Android perguntar."
+                busy = false
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val filter = IntentFilter(permissionAction)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(permissionReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(permissionReceiver, filter)
+        }
+
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     X11Dashboard(
-                        devices = usbManager.deviceList.values.toList(),
-                        onRefresh = { recreate() }
+                        status = status,
+                        details = details,
+                        busy = busy,
+                        onScan = ::scanForReceiver
                     )
                 }
             }
         }
+        scanForReceiver()
+    }
+
+    private fun scanForReceiver() {
+        val devices = usbManager.deviceList.values.toList()
+        if (devices.isEmpty()) {
+            status = "Nenhum dispositivo USB encontrado. Conecte o receptor X11 por OTG."
+            details = "O Android ainda não detectou um dispositivo USB."
+            return
+        }
+
+        val supported = devices.firstOrNull {
+            it.vendorId == X11UsbController.VID &&
+                (it.productId == X11UsbController.PID_RECEIVER ||
+                 it.productId == X11UsbController.PID_WIRED)
+        }
+
+        if (supported == null) {
+            status = "USB detectado, mas não corresponde ao identificador conhecido do X11."
+            details = devices.joinToString("\n") {
+                "%04X:%04X — %s".format(it.vendorId, it.productId, it.productName ?: it.deviceName)
+            }
+            return
+        }
+
+        details = "Dispositivo: %04X:%04X\nInterfaces USB: %d".format(
+            supported.vendorId, supported.productId, supported.interfaceCount
+        )
+        if (usbManager.hasPermission(supported)) {
+            inspectDevice(supported)
+        } else {
+            busy = true
+            status = "Aguardando autorização USB do Android..."
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+            val permissionIntent = PendingIntent.getBroadcast(
+                this, 0, Intent(permissionAction).setPackage(packageName), flags
+            )
+            usbManager.requestPermission(supported, permissionIntent)
+        }
+    }
+
+    private fun inspectDevice(device: UsbDevice) {
+        busy = true
+        status = "Receptor reconhecido. Lendo identificação e configurações..."
+        Thread {
+            val result = X11UsbController.inspect(usbManager, device)
+            runOnUiThread {
+                status = result.status
+                details = result.details
+                busy = false
+            }
+        }.start()
+    }
+
+    override fun onDestroy() {
+        try {
+            unregisterReceiver(permissionReceiver)
+        } catch (_: IllegalArgumentException) {
+        }
+        super.onDestroy()
     }
 }
 
-@Composable
+@androidx.compose.runtime.Composable
 private fun X11Dashboard(
-    devices: List<UsbDevice>,
-    onRefresh: () -> Unit
+    status: String,
+    details: String,
+    busy: Boolean,
+    onScan: () -> Unit
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp),
+        modifier = Modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text("X11 Control", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            "Configurador Android para o Attack Shark X11",
-            style = MaterialTheme.typography.bodyMedium
-        )
+        Text("Configurador Android do Attack Shark X11", style = MaterialTheme.typography.bodyMedium)
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("Conexão USB", style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    if (devices.isEmpty()) {
-                        "Nenhum dispositivo USB detectado. Conecte o receptor 2.4 GHz usando um adaptador OTG."
-                    } else {
-                        "${devices.size} dispositivo(s) USB detectado(s)."
-                    }
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Button(onClick = onRefresh) {
-                    Text("Verificar novamente")
+                Text("Conexão 2.4 GHz / USB", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                Text(status)
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = onScan, enabled = !busy) {
+                    Text(if (busy) "Verificando..." else "Conectar / verificar novamente")
                 }
             }
         }
 
-        Text("Dispositivos encontrados", style = MaterialTheme.typography.titleMedium)
-        if (devices.isEmpty()) {
-            Text("A lista aparecerá aqui quando o receptor estiver conectado.")
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(devices) { device ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(device.productName ?: device.deviceName)
-                            Text("Fabricante: ${device.manufacturerName ?: "Desconhecido"}")
-                            Text("VID: %04X  •  PID: %04X".format(device.vendorId, device.productId))
-                        }
-                    }
-                }
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Diagnóstico", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                Text(details, style = MaterialTheme.typography.bodyMedium)
             }
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(Modifier.weight(1f))
         Text(
-            "Versão inicial: detecção USB. Os controles de DPI e polling serão habilitados após validar o protocolo do receptor.",
+            "A versão atual faz identificação e leitura segura. Os comandos de gravação só serão liberados após confirmar o modelo X11 (ID 0x55) e a interface HID correta.",
             style = MaterialTheme.typography.bodySmall
         )
     }
