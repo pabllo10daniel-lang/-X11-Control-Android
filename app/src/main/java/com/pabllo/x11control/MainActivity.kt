@@ -23,6 +23,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -78,7 +84,7 @@ class MainActivity : ComponentActivity() {
                         busy = busy,
                         onScan = ::scanForReceiver,
                         onApplyPolling = ::applyPolling,
-                        onApplyDpi = ::applyDefaultDpi,
+                        onApplyDpi = ::applyDpiStages,
                         onApplyLighting = ::applyLighting
                     )
                 }
@@ -156,14 +162,14 @@ class MainActivity : ComponentActivity() {
         withAuthorizedX11 { device -> X11UsbController.setPollingRate(usbManager, device, hz) }
     }
 
-    private fun applyDefaultDpi() {
+    private fun applyDpiStages(stages: List<Int>, angleSnap: Boolean, rippleControl: Boolean) {
         withAuthorizedX11 { device ->
             X11UsbController.setDpiStages(
                 usbManager, device,
-                stages = listOf(800, 1600, 2400, 3200, 5000, 22000),
+                stages = stages,
                 activeStage = 2,
-                angleSnap = false,
-                rippleControl = false
+                angleSnap = angleSnap,
+                rippleControl = rippleControl
             )
         }
     }
@@ -201,7 +207,7 @@ private fun X11Dashboard(
     busy: Boolean,
     onScan: () -> Unit,
     onApplyPolling: (Int) -> Unit,
-    onApplyDpi: () -> Unit,
+    onApplyDpi: (List<Int>, Boolean, Boolean) -> Unit,
     onApplyLighting: (Int) -> Unit
 ) {
     Column(
@@ -231,6 +237,10 @@ private fun X11Dashboard(
             }
         }
 
+        val dpiValues = remember { mutableStateListOf("800", "1600", "2400", "3200", "5000", "22000") }
+        var angleSnap by remember { mutableStateOf(false) }
+        var rippleControl by remember { mutableStateOf(false) }
+
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Desempenho", style = MaterialTheme.typography.titleMedium)
@@ -239,9 +249,35 @@ private fun X11Dashboard(
                 Button(onClick = { onApplyPolling(250) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 250 Hz") }
                 Button(onClick = { onApplyPolling(500) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 500 Hz") }
                 Button(onClick = { onApplyPolling(1000) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 1000 Hz") }
-                Button(onClick = onApplyDpi, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                    Text("Aplicar DPI padrão: 800 / 1600 / 2400 / 3200 / 5000 / 22000")
+                Spacer(Modifier.height(8.dp))
+                Text("Seis estágios de DPI", style = MaterialTheme.typography.titleSmall)
+                dpiValues.forEachIndexed { index, value ->
+                    OutlinedTextField(
+                        value = value,
+                        onValueChange = { updated -> dpiValues[index] = updated.filter(Char::isDigit).take(5) },
+                        label = { Text("Estágio ${index + 1} (50–22000)") },
+                        singleLine = true,
+                        enabled = !busy,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Text("Angle Snap")
+                    Switch(checked = angleSnap, onCheckedChange = { angleSnap = it }, enabled = !busy)
+                }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Text("Ripple Control")
+                    Switch(checked = rippleControl, onCheckedChange = { rippleControl = it }, enabled = !busy)
+                }
+                Button(
+                    onClick = {
+                        val parsed = dpiValues.map { it.toIntOrNull() }
+                        if (parsed.all { it != null }) onApplyDpi(parsed.filterNotNull(), angleSnap, rippleControl)
+                    },
+                    enabled = !busy && dpiValues.all { it.toIntOrNull() in 50..22000 },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Aplicar DPI e ajustes") }
             }
         }
         Card(modifier = Modifier.fillMaxWidth()) {
