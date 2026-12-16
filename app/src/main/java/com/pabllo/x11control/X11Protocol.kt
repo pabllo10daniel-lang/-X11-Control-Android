@@ -1,0 +1,157 @@
+package com.pabllo.x11control
+
+/**
+ * ATTACK SHARK X11 HID report builders.
+ *
+ * Field layout is based on the publicly documented X11 protocol linked in README.md.
+ * The app must identify model ID 0x55 before sending any of these reports.
+ */
+object X11Protocol {
+    private val sensorCodes = intArrayOf(
+        0xFFFFFF,
+        1,2,3,4,5,6,8,9,10,11,12,14,15,16,17,18,19,21,22,23,
+        24,25,27,28,29,30,31,32,34,35,36,37,38,39,41,42,43,44,45,47,
+        48,49,50,51,52,54,55,56,57,58,59,61,62,63,64,65,67,68,69,70,
+        71,72,74,75,76,77,78,79,81,82,83,84,85,87,88,89,90,91,92,94,
+        95,96,97,98,99,101,102,103,104,105,107,108,109,110,111,112,114,115,116,117,
+        118,119,121,122,123,124,125,127,128,129,130,131,132,134,135,136,137,138,139,141,
+        142,143,144,145,147,148,149,150,151,152,154,155,156,157,158,159,161,162,163,164,
+        165,167,168,169,170,171,172,174,175,176,177,178,179,181,182,183,184,185,187,188,
+        189,190,191,192,194,195,196,197,198,199,201,202,203,204,205,207,208,209,210,211,
+        212,214,215,216,217,218,219,221,222,223,224,225,227,228,229,230,231,232,234,235,
+        118,119,121,122,123,124,125,127,128,129,130,131,132,134,135,136,137,138,139,141
+    )
+
+    fun pollingReport(hz: Int): ByteArray {
+        val code = when (hz) {
+            125 -> 0x08
+            250 -> 0x04
+            500 -> 0x02
+            1000 -> 0x01
+            else -> throw IllegalArgumentException("Polling rate inválido: $hz")
+        }
+        return byteArrayOf(0x06, 0x09, 0x01, code.toByte(), code.inv().toByte(), 0, 0, 0, 0)
+    }
+
+    fun dpiReport(
+        stagesDpi: List<Int>,
+        activeStage: Int,
+        angleSnap: Boolean,
+        rippleControl: Boolean,
+        stageColors: List<IntArray>
+    ): ByteArray {
+        require(stagesDpi.size == 6) { "O X11 expõe seis estágios DPI." }
+        require(stageColors.size == 6 && stageColors.all { it.size == 3 && it.all { c -> c in 0..255 } })
+        require(activeStage in 1..6)
+        val report = ByteArray(56)
+        report[0] = 0x04
+        report[1] = 0x38
+        report[2] = 0x01
+        report[3] = if (angleSnap) 1 else 0
+        report[4] = if (rippleControl) 1 else 0
+        var enabledMask = 0
+        var highMask = 0
+
+        for (index in 0 until 6) {
+            val dpi = stagesDpi[index]
+            val step = dpiToStep(dpi)
+            val encoded = encodeStep(step)
+            enabledMask = enabledMask or (1 shl index)
+            if (step >= 221) highMask = highMask or (1 shl index)
+            report[8 + index] = encoded.first.toByte()
+            report[16 + index] = encoded.second.toByte()
+            val color = stageColors[index]
+            for (channel in 0..2) report[25 + index * 3 + channel] = color[channel].toByte()
+        }
+        report[5] = enabledMask.toByte()
+        report[6] = highMask.toByte()
+        report[7] = highMask.toByte()
+        report[24] = activeStage.toByte()
+        report[49] = 0x02
+        putChecksum(report, 50, 3, 49)
+        return report
+    }
+
+    fun lightingReport(
+        mode: Int,
+        speed: Int,
+        brightness: Int,
+        red: Int,
+        green: Int,
+        blue: Int,
+        sleepMinutes: Int,
+        deepSleepMinutes: Int,
+        debounce: Int
+    ): ByteArray {
+        require(mode in 0..6)
+        require(speed in 4..8)
+        require(brightness in 1..8)
+        require(listOf(red, green, blue).all { it in 0..255 })
+        require(sleepMinutes in 1..60 && deepSleepMinutes in 1..60)
+        require(debounce in 2..25)
+
+        val report = ByteArray(15)
+        report[0] = 0x05
+        report[1] = 0x0F
+        report[2] = 0x01
+        report[3] = (mode shl 4).toByte()
+        report[4] = ((deepSleepMinutes and 0xF0) or (9 - speed)).toByte()
+        report[5] = ((deepSleepMinutes shl 4) or if (mode == 1 || mode == 5) brightness else 8).toByte()
+        report[6] = red.toByte()
+        report[7] = green.toByte()
+        report[8] = blue.toByte()
+        report[9] = sleepMinutes.toByte()
+        report[10] = debounce.toByte()
+        putChecksum(report, 11, 3, 10)
+        return report
+    }
+
+    fun buttonMapReport(entries: List<ByteArray>): ByteArray {
+        require(entries.size == 18 && entries.all { it.size == 3 })
+        require(entries.any { it[0].toInt() == 0x02 }) { "Mantenha pelo menos um botão como clique esquerdo." }
+        val report = ByteArray(59)
+        report[0] = 0x08
+        report[1] = 0x3B
+        report[2] = 0x01
+        entries.forEachIndexed { index, entry ->
+            for (offset in 0..2) report[3 + index * 3 + offset] = entry[offset]
+        }
+        putChecksum(report, 57, 3, 56)
+        return report
+    }
+
+    fun parseBatteryEvent(report: ByteArray): Pair<Int, Boolean>? {
+        if (report.size < 5 || report[0].toInt() and 0xFF != 0x03 ||
+            report[1].toInt() and 0xFF != 0x55 || report[2].toInt() and 0xFF != 0x40) return null
+        val percent = report[4].toInt() and 0xFF
+        if (percent !in 0..100) return null
+        return percent to (report[3].toInt() and 0xFF == 3)
+    }
+
+    private fun dpiToStep(dpi: Int): Int {
+        require(dpi in 50..22000) { "DPI deve estar entre 50 e 22000." }
+        return if (dpi <= 10000) {
+            require(dpi % 50 == 0) { "Até 10000 DPI, use intervalos de 50." }
+            dpi / 50
+        } else {
+            require(dpi % 100 == 0) { "Acima de 10000 DPI, use intervalos de 100." }
+            dpi / 100 + 100
+        }
+    }
+
+    private fun encodeStep(step: Int): Pair<Int, Int> {
+        return when {
+            step <= 200 -> sensorCodes[step] to 0
+            step <= 220 -> sensorCodes[step] to 1
+            step <= 300 -> sensorCodes[step - 100] to 0x02
+            else -> kotlin.math.round((100.0 * (step - 100)) / (42.55 * 4.0)).toInt() to 0x03
+        }
+    }
+
+    private fun putChecksum(report: ByteArray, target: Int, start: Int, endInclusive: Int) {
+        var sum = 0
+        for (index in start..endInclusive) sum = (sum + (report[index].toInt() and 0xFF)) and 0xFFFF
+        report[target] = (sum ushr 8).toByte()
+        report[target + 1] = sum.toByte()
+    }
+}
