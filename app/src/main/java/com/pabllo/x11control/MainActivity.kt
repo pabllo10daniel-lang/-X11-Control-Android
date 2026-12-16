@@ -231,9 +231,29 @@ private fun X11Dashboard(
             }
         }
 
-        Spacer(Modifier.weight(1f))
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Desempenho", style = MaterialTheme.typography.titleMedium)
+                Text("Polling rate")
+                Button(onClick = { onApplyPolling(125) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 125 Hz") }
+                Button(onClick = { onApplyPolling(250) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 250 Hz") }
+                Button(onClick = { onApplyPolling(500) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 500 Hz") }
+                Button(onClick = { onApplyPolling(1000) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 1000 Hz") }
+                Button(onClick = onApplyDpi, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Text("Aplicar DPI padrão: 800 / 1600 / 2400 / 3200 / 5000 / 22000")
+                }
+            }
+        }
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Iluminação", style = MaterialTheme.typography.titleMedium)
+                Button(onClick = { onApplyLighting(0) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Desligada") }
+                Button(onClick = { onApplyLighting(1) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Cor fixa verde") }
+                Button(onClick = { onApplyLighting(2) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Respiração verde") }
+            }
+        }
         Text(
-            "A versão atual faz identificação e leitura segura. Os comandos de gravação só serão liberados após confirmar o modelo X11 (ID 0x55) e a interface HID correta.",
+            "As alterações de DPI, polling e iluminação são verificadas por leitura. A validação final depende do receptor físico no Galaxy S10 Plus.",
             style = MaterialTheme.typography.bodySmall
         )
     }
