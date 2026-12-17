@@ -92,6 +92,7 @@ object X11UsbController {
                 "O USB foi reconhecido, mas o protocolo do X11 não respondeu na interface testada.",
                 describeInterfaces(device) + "\n\n" +
                     describeHidDescriptors(connection, device) + "\n\n" +
+                    describeInterface2Transport(connection, device) + "\n\n" +
                     attempts.joinToString("\n")
             )
         } finally {
@@ -330,6 +331,68 @@ object X11UsbController {
                     }
                 )
             }
+        }
+    }
+
+    private fun describeInterface2Transport(
+        connection: UsbDeviceConnection,
+        device: UsbDevice
+    ): String = buildString {
+        appendLine("Teste isolado da interface 2 (HID genérica; somente leitura)")
+        val item = (0 until device.interfaceCount)
+            .map { device.getInterface(it) }
+            .firstOrNull { it.id == 2 && it.interfaceClass == UsbConstants.USB_CLASS_HID }
+        if (item == null) {
+            appendLine("Interface 2 HID não encontrada.")
+            return@buildString
+        }
+
+        val claimed = connection.claimInterface(item, false)
+        appendLine("claimInterface(2, force=false): $claimed")
+        if (!claimed) {
+            appendLine("A interface 2 não pôde ser reivindicada sem desanexar o driver.")
+            return@buildString
+        }
+
+        try {
+            val request = byteArrayOf(0xA0.toByte(), 0xA0.toByte(), 8, 0, 0, 0, 0, 0)
+            val sent = connection.controlTransfer(
+                0x21, 0x09, 0x03A0, item.id, request, request.size, 1200
+            )
+            appendLine("SET_FEATURE 0xA0 na interface 2 após claim: $sent / 8 bytes")
+
+            val response = ByteArray(8)
+            val received = connection.controlTransfer(
+                0xA1, 0x01, 0x03A0, item.id, response, response.size, 1200
+            )
+            appendLine("GET_FEATURE 0xA0 na interface 2 após claim: $received / 8 bytes")
+            if (received > 0) {
+                appendLine("Resposta: " + response.copyOf(received).joinToString(" ") {
+                    "%02X".format(it.toInt() and 0xFF)
+                })
+            }
+
+            val input = (0 until item.endpointCount)
+                .map { item.getEndpoint(it) }
+                .firstOrNull {
+                    it.direction == UsbConstants.USB_DIR_IN &&
+                        it.type == UsbConstants.USB_ENDPOINT_XFER_INT
+                }
+            if (input != null) {
+                val packet = ByteArray(input.maxPacketSize)
+                val count = connection.bulkTransfer(input, packet, packet.size, 350)
+                appendLine("Leitura interrupt-IN endpoint \${input.address}: $count bytes")
+                if (count > 0) {
+                    appendLine("Pacote IN: " + packet.copyOf(count).joinToString(" ") {
+                        "%02X".format(it.toInt() and 0xFF)
+                    })
+                }
+            } else {
+                appendLine("Nenhum endpoint interrupt-IN encontrado na interface 2.")
+            }
+        } finally {
+            connection.releaseInterface(item)
+            appendLine("Interface 2 liberada.")
         }
     }
 
