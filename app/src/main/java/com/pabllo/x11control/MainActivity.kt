@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
+import android.hardware.usb.UsbConstants
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -56,6 +57,10 @@ class MainActivity : ComponentActivity() {
     private var status by mutableStateOf("Conecte o receptor 2.4 GHz do X11 usando um adaptador OTG.")
     private var details by mutableStateOf("Aguardando dispositivo.")
     private var busy by mutableStateOf(false)
+    private var batteryPercent by mutableIntStateOf(-1)
+    private var batteryCharging by mutableStateOf(false)
+    @Volatile private var stopBatteryRead = false
+    private var batteryThread: Thread? = null
 
     private val permissionAction by lazy { "$packageName.USB_PERMISSION" }
     private val permissionReceiver = object : BroadcastReceiver() {
@@ -96,6 +101,8 @@ class MainActivity : ComponentActivity() {
                         status = status,
                         details = details,
                         busy = busy,
+                        batteryPercent = batteryPercent,
+                        batteryCharging = batteryCharging,
                         onScan = ::scanForReceiver,
                         onAdvancedDiagnostic = ::runAdvancedDiagnostic,
                         onApplyPolling = ::applyPolling,
@@ -163,12 +170,14 @@ class MainActivity : ComponentActivity() {
         }
         busy = true
         status = "Enviando configuração e verificando a resposta do mouse..."
+        stopBatteryMonitor()
         Thread {
             val result = action(device)
             runOnUiThread {
                 status = result.status
                 details = result.details
                 busy = false
+                startBatteryMonitor(device)
             }
         }.start()
     }
@@ -200,6 +209,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun inspectDevice(device: UsbDevice) {
+        stopBatteryMonitor()
         busy = true
         status = "Receptor reconhecido. Lendo identificação e configurações..."
         Thread {
@@ -208,8 +218,43 @@ class MainActivity : ComponentActivity() {
                 status = result.status
                 details = result.details
                 busy = false
+                startBatteryMonitor(device)
             }
         }.start()
+    }
+
+    private fun stopBatteryMonitor() {
+        stopBatteryRead = true
+        batteryThread?.interrupt()
+        try { batteryThread?.join(2800) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+        batteryThread = null
+    }
+
+    private fun startBatteryMonitor(device: UsbDevice) {
+        if (device.productId != X11UsbController.PID_RECEIVER) return
+        stopBatteryRead = false
+        batteryThread = Thread {
+            val connection = usbManager.openDevice(device) ?: return@Thread
+            val hid = (0 until device.interfaceCount).map { device.getInterface(it) }
+                .firstOrNull { it.id == 2 && it.interfaceClass == UsbConstants.USB_CLASS_HID }
+            if (hid == null || !connection.claimInterface(hid, true)) { connection.close(); return@Thread }
+            try {
+                val endpoint = (0 until hid.endpointCount).map { hid.getEndpoint(it) }
+                    .firstOrNull { it.direction == UsbConstants.USB_DIR_IN && it.type == UsbConstants.USB_ENDPOINT_XFER_INT }
+                    ?: return@Thread
+                val packet = ByteArray(endpoint.maxPacketSize)
+                while (!stopBatteryRead && !Thread.currentThread().isInterrupted) {
+                    val count = connection.bulkTransfer(endpoint, packet, packet.size, 2500)
+                    if (count >= 5) {
+                        val event = X11Protocol.parseBatteryEvent(packet.copyOf(count))
+                        if (event != null) runOnUiThread { batteryPercent = event.first; batteryCharging = event.second }
+                    }
+                }
+            } finally {
+                try { connection.releaseInterface(hid) } catch (_: Exception) {}
+                connection.close()
+            }
+        }.apply { name = "X11-Battery-Monitor"; isDaemon = true; start() }
     }
 
     override fun onDestroy() {
@@ -226,6 +271,8 @@ private fun X11Dashboard(
     status: String,
     details: String,
     busy: Boolean,
+    batteryPercent: Int,
+    batteryCharging: Boolean,
     onScan: () -> Unit,
     onAdvancedDiagnostic: () -> Unit,
     onApplyPolling: (Int) -> Unit,
@@ -250,6 +297,20 @@ private fun X11Dashboard(
                 Text("MOUSE CONTROL CENTER", color = Color(0xFF91A0B8), style = MaterialTheme.typography.labelSmall)
             }
             Box(Modifier.size(62.dp).background(Brush.radialGradient(listOf(Color(0xFF55E6B5).copy(alpha = glow), Color(0xFF20334A))), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { Text("X11", fontWeight = androidx.compose.ui.text.font.FontWeight.Black) }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF121927)), shape = RoundedCornerShape(20.dp)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Bateria do mouse", style = MaterialTheme.typography.titleMedium)
+                if (batteryPercent >= 0) {
+                    Text("$batteryPercent%", style = MaterialTheme.typography.headlineLarge, color = if (batteryPercent <= 20) Color(0xFFFF6B6B) else Color(0xFF55E6B5), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text(if (batteryCharging) "Carregando" else if (batteryPercent <= 20) "Bateria baixa — conecte para carregar" else "Nível de carga recebido do mouse", color = Color(0xFF91A0B8))
+                    androidx.compose.material3.LinearProgressIndicator(progress = { batteryPercent / 100f }, modifier = Modifier.fillMaxWidth(), color = if (batteryPercent <= 20) Color(0xFFFF6B6B) else Color(0xFF55E6B5))
+                } else {
+                    Text("Aguardando informação de bateria do mouse...", color = Color(0xFF91A0B8))
+                    Text("O X11 envia o nível de carga por eventos do receptor enquanto está acordado.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF91A0B8))
+                }
+            }
         }
 
         Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF121927)), shape = RoundedCornerShape(20.dp)) {
