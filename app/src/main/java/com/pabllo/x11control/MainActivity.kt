@@ -35,6 +35,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -140,24 +142,33 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
+            var showSplash by androidx.compose.runtime.remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) {
+                delay(900)
+                showSplash = false
+            }
             MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Color(0xFF55E6B5), secondary = Color(0xFF8B7CFF), background = Color(0xFF080B12), surface = Color(0xFF121927), onSurface = Color(0xFFEAF0FA))) {
                 Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF080B12)) {
-                    X11Dashboard(
-                        status = status,
-                        details = details,
-                        busy = busy,
-                        batteryPercent = batteryPercent,
-                        batteryCharging = batteryCharging,
-                        hzTestActive = hzTestActive,
-                        detectedHz = detectedHz,
-                        hzSamples = hzSamples,
-                        onToggleHzTest = { resetHzTest(!hzTestActive) },
-                        onScan = ::scanForReceiver,
-                        onAdvancedDiagnostic = ::runAdvancedDiagnostic,
-                        onApplyPolling = ::applyPolling,
-                        onApplyDpi = ::applyDpiStages,
-                        onApplyLighting = ::applyLighting
-                    )
+                    if (showSplash) {
+                        X11Splash()
+                    } else {
+                        X11Dashboard(
+                            status = status,
+                            details = details,
+                            busy = busy,
+                            batteryPercent = batteryPercent,
+                            batteryCharging = batteryCharging,
+                            hzTestActive = hzTestActive,
+                            detectedHz = detectedHz,
+                            hzSamples = hzSamples,
+                            onToggleHzTest = { resetHzTest(!hzTestActive) },
+                            onScan = ::scanForReceiver,
+                            onAdvancedDiagnostic = ::runAdvancedDiagnostic,
+                            onApplyPolling = ::applyPolling,
+                            onApplyDpi = ::applyDpiStages,
+                            onApplyLighting = ::applyLighting
+                        )
+                    }
                 }
             }
         }
@@ -313,6 +324,50 @@ class MainActivity : ComponentActivity() {
         } catch (_: IllegalArgumentException) {
         }
         super.onDestroy()
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun X11Splash() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.linearGradient(listOf(Color(0xFF050810), Color(0xFF10283A), Color(0xFF090D19)))),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(320.dp, 150.dp)
+                .background(
+                    Brush.radialGradient(listOf(Color(0xFF1C665E).copy(alpha = 0.42f), Color.Transparent)),
+                    RoundedCornerShape(40.dp)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "X11",
+                    color = Color(0xFF62F5C5),
+                    fontSize = 64.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                    letterSpacing = (-3).sp
+                )
+                Text(
+                    "ARAÚJO",
+                    color = Color.White,
+                    fontSize = 25.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                    letterSpacing = 7.sp
+                )
+                Text(
+                    "MOUSE CONTROL",
+                    color = Color(0xFF8EA8BD),
+                    fontSize = 9.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    letterSpacing = 4.sp
+                )
+            }
+        }
     }
 }
 
