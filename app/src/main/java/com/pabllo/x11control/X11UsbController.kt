@@ -117,7 +117,7 @@ object X11UsbController {
             output.appendLine("Apenas a interface HID genérica 2 será reivindicada temporariamente.")
             output.appendLine("Nenhum relatório de configuração DPI/RGB será enviado.")
 
-            val claimed = connection.claimInterface(item, true)
+            val claimed = connection.claimInterface(item, false)
             output.appendLine("claimInterface(2, force=true): $claimed")
             if (!claimed) {
                 output.appendLine("O Android não conseguiu reivindicar a interface mesmo com force=true.")
@@ -244,7 +244,7 @@ object X11UsbController {
             .firstOrNull { it.id == 2 && it.interfaceClass == UsbConstants.USB_CLASS_HID }
             ?: run { connection.close(); return UsbInspectionResult("Interface HID 2 não encontrada.", describeInterfaces(device)) }
         try {
-            if (!connection.claimInterface(item, true))
+            if (!connection.claimInterface(item, false))
                 return UsbInspectionResult("Não foi possível reservar a interface HID 2.", "Nenhuma configuração foi enviada.")
             try {
                 val version = readFeature(connection, item, 0x0B, 0)
@@ -483,7 +483,7 @@ object X11UsbController {
         val claimed = connection.claimInterface(item, false)
         appendLine("claimInterface(2, force=false): $claimed")
         if (!claimed) {
-            appendLine("A interface 2 não pôde ser reivindicada sem desanexar o driver.")
+            appendLine("A interface 2 está ocupada pelo driver do Android. O aplicativo não vai forçar a desconexão para proteger o cursor.")
             return@buildString
         }
 
