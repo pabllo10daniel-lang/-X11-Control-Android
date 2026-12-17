@@ -63,11 +63,19 @@ class MainActivity : ComponentActivity() {
     private var status by mutableStateOf("Conecte o receptor 2.4 GHz do X11 usando um adaptador OTG.")
     private var details by mutableStateOf("Aguardando dispositivo.")
     private var busy by mutableStateOf(false)
-    private var batteryPercent by mutableIntStateOf(-1)
-    private var batteryCharging by mutableStateOf(false)
-    private var batteryLastFrame by mutableStateOf("Leitura automática pausada para preservar a comunicação USB.")
-    private var batteryInterfaceId by mutableIntStateOf(-1)
     private val permissionAction by lazy { "$packageName.USB_PERMISSION" }
+    private val usbConnectionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                UsbManager.ACTION_USB_DEVICE_ATTACHED -> scanForReceiver()
+                UsbManager.ACTION_USB_DEVICE_DETACHED -> {
+                    status = "Receptor USB desconectado."
+                    details = "Conecte novamente o receptor X11 por OTG."
+                    busy = false
+                }
+            }
+        }
+    }
     private val permissionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != permissionAction) return
@@ -99,21 +107,34 @@ class MainActivity : ComponentActivity() {
             registerReceiver(permissionReceiver, filter)
         }
 
+        val usbFilter = IntentFilter().apply {
+            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(usbConnectionReceiver, usbFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(usbConnectionReceiver, usbFilter)
+        }
+
         setContent {
             MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Color(0xFFE5484D), secondary = Color(0xFFFF8585), background = Color(0xFF100D10), surface = Color(0xFF1B1518), onSurface = Color(0xFFF7ECEC))) {
                 Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF100D10)) {
                     X11Dashboard(
                         status = status, details = details, busy = busy,
-                        batteryPercent = batteryPercent, batteryCharging = batteryCharging,
-                        batteryLastFrame = batteryLastFrame, batteryInterfaceId = batteryInterfaceId,
-                        onReadBattery = ::readBatteryOnce,
-                        onScan = ::scanForReceiver, onCaptureBattery = ::captureBatteryAdvanced,
+                        onScan = ::scanForReceiver,
                         onApplyPolling = ::applyPolling, onApplyDpi = ::applyDpiStages,
                         onApplyLighting = ::applyLighting, onApplyButtonMapping = ::applyButtonMapping
                     )
                 }
             }
         }
+        scanForReceiver()
+    }
+
+    override fun onResume() {
+        super.onResume()
         scanForReceiver()
     }
 
@@ -190,42 +211,6 @@ class MainActivity : ComponentActivity() {
         }.apply { name = "X11-Usb-Command"; isDaemon = true; start() }
     }
 
-    private fun captureBatteryAdvanced() {
-        val device = usbManager.deviceList.values.firstOrNull {
-            it.vendorId == X11UsbController.VID && it.productId == X11UsbController.PID_RECEIVER
-        }
-        if (device == null) {
-            status = "Conecte o receptor 2.4 GHz do X11 para capturar a bateria."
-            return
-        }
-        if (!usbManager.hasPermission(device)) {
-            status = "Autorize o acesso USB e tente novamente."
-            scanForReceiver()
-            return
-        }
-        if (busy) return
-        busy = true
-        status = "Capturando evento de bateria por até 2,6 segundos. O cursor pode pausar temporariamente..."
-        Thread {
-            val result = try {
-                X11UsbController.advancedBatteryCapture(usbManager, device)
-            } catch (error: Exception) {
-                BatteryReadResult("Falha na captura avançada da bateria.", error.message ?: error.javaClass.simpleName)
-            }
-            runOnUiThread {
-                status = result.status
-                details = result.details
-                if (result.percent != null) {
-                    batteryPercent = result.percent
-                    batteryCharging = result.charging
-                }
-                if (result.interfaceId >= 0) batteryInterfaceId = result.interfaceId
-                batteryLastFrame = result.rawFrame.ifEmpty { result.details }
-                busy = false
-            }
-        }.apply { name = "X11-Battery-EventCapture"; isDaemon = true; start() }
-    }
-
     private fun applyPolling(hz: Int) {
         withAuthorizedX11 { device -> X11UsbController.setPollingRate(usbManager, device, hz) }
     }
@@ -250,42 +235,6 @@ class MainActivity : ComponentActivity() {
         withAuthorizedX11 { device ->
             X11UsbController.setLighting(usbManager, device, mode, rgb[0], rgb[1], rgb[2], debounce, speed, brightness)
         }
-    }
-
-    private fun readBatteryOnce() {
-        val device = usbManager.deviceList.values.firstOrNull {
-            it.vendorId == X11UsbController.VID && it.productId == X11UsbController.PID_RECEIVER
-        }
-        if (device == null) {
-            status = "Conecte o receptor 2.4 GHz do X11 para ler a bateria."
-            return
-        }
-        if (!usbManager.hasPermission(device)) {
-            status = "Autorize o acesso USB e tente novamente."
-            scanForReceiver()
-            return
-        }
-        if (busy) return
-        busy = true
-        status = "Tentando ler a bateria sem forçar a interface USB..."
-        Thread {
-            val result = try {
-                X11UsbController.readBatteryEvent(usbManager, device)
-            } catch (error: Exception) {
-                BatteryReadResult("Falha na leitura segura da bateria.", error.message ?: error.javaClass.simpleName)
-            }
-            runOnUiThread {
-                status = result.status
-                details = result.details
-                if (result.percent != null) {
-                    batteryPercent = result.percent
-                    batteryCharging = result.charging
-                }
-                if (result.interfaceId >= 0) batteryInterfaceId = result.interfaceId
-                batteryLastFrame = result.rawFrame.ifEmpty { result.details }
-                busy = false
-            }
-        }.apply { name = "X11-Battery-SafeProbe"; isDaemon = true; start() }
     }
 
     private fun inspectDevice(device: UsbDevice) {
@@ -314,6 +263,10 @@ class MainActivity : ComponentActivity() {
             unregisterReceiver(permissionReceiver)
         } catch (_: IllegalArgumentException) {
         }
+        try {
+            unregisterReceiver(usbConnectionReceiver)
+        } catch (_: IllegalArgumentException) {
+        }
         super.onDestroy()
     }
 }
@@ -323,13 +276,7 @@ private fun X11Dashboard(
     status: String,
     details: String,
     busy: Boolean,
-    batteryPercent: Int,
-    batteryCharging: Boolean,
-    batteryLastFrame: String,
-    batteryInterfaceId: Int,
-    onReadBattery: () -> Unit,
     onScan: () -> Unit,
-    onCaptureBattery: () -> Unit,
     onApplyPolling: (Int) -> Unit,
     onApplyDpi: (List<Int>, Int, Boolean, Boolean) -> Unit,
     onApplyLighting: (Int, List<Int>, Int, Int, Int) -> Unit,
@@ -365,85 +312,6 @@ private fun X11Dashboard(
                 Text("MOUSE CONTROL", color = Color(0xFFADB3BD), style = MaterialTheme.typography.labelSmall)
             }
             Box(Modifier.size(62.dp).background(Color(0xFF292D34), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) { Text("X11", color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Black) }
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF24272D)),
-            shape = RoundedCornerShape(18.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .background(Color(0xFF24272D))
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("ENERGIA DO DISPOSITIVO", color = Color(0xFFE34B52), style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
-                        Text("Bateria X11", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                    }
-                    Text(if (batteryPercent >= 0 && batteryCharging) "⚡ CARREGANDO" else if (batteryPercent >= 0) "● SINAL RECEBIDO" else "○ SEM SINAL", color = if (batteryPercent >= 0) Color(0xFFE34B52) else Color(0xFFFFC078), style = MaterialTheme.typography.labelSmall)
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(112.dp)) {
-                        androidx.compose.material3.CircularProgressIndicator(
-                            progress = { if (batteryPercent >= 0) batteryPercent.coerceIn(0, 100) / 100f else 0f },
-                            modifier = Modifier.fillMaxSize(),
-                            color = if (batteryPercent in 0..20) Color(0xFFE34B52) else Color(0xFFFF656B),
-                            trackColor = Color(0xFF3A3E46),
-                            strokeWidth = 9.dp
-                        )
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(if (batteryPercent >= 0) "$batteryPercent%" else "--", style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, color = Color.White)
-                            Text("CARGA", color = Color(0xFFADB3BD), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
-                        }
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text(
-                            when {
-                                batteryPercent < 0 -> "Aguardando sinal"
-                                batteryCharging -> "Carregamento ativo"
-                                batteryPercent <= 20 -> "Energia crítica"
-                                batteryPercent <= 50 -> "Energia moderada"
-                                else -> "Energia estável"
-                            },
-                            color = if (batteryPercent in 0..20) Color(0xFFFF8B91) else Color(0xFFFF666B),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
-                        )
-                        Text(
-                            if (batteryPercent >= 0) "Percentual recebido no pacote do receptor; confira o pacote bruto abaixo." else "Aguardando um pacote de bateria válido do receptor 2.4 GHz.",
-                            color = Color(0xFFADB3BD),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF63383E)))
-                Text("MONITORAMENTO DE ENERGIA", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
-                Button(onClick = onReadBattery, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (busy) "Lendo bateria..." else "Ler bateria")
-                }
-                Text(
-                    if (batteryPercent >= 0) "Bateria recebida: $batteryPercent% · ${if (batteryCharging) "carregando" else "sem carregamento"}"
-                    else "Leitura manual disponível para o receptor 2.4 GHz. A porcentagem só aparece quando o receptor envia um pacote válido.",
-                    color = Color(0xFFADB3BD),
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Text(
-                    "Se a leitura segura não receber o evento, esta captura reserva temporariamente a interface HID 2 e pode pausar o cursor por alguns segundos.",
-                    color = Color(0xFFFFC078),
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Button(onClick = onCaptureBattery, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (busy) "Capturando evento..." else "Capturar bateria (pode pausar o cursor)")
-                }
-                Text(
-                    "Diagnóstico: $batteryLastFrame · ${if (batteryInterfaceId >= 0) "interface $batteryInterfaceId" else "interface não identificada"}",
-                    color = Color(0xFF8F969F),
-                    style = MaterialTheme.typography.labelSmall
-                )
-            }
         }
 
         Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF24272D)), shape = RoundedCornerShape(18.dp)) {
