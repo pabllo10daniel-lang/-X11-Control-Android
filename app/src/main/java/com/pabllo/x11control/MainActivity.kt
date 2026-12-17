@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
-import android.hardware.usb.UsbConstants
 import android.view.MotionEvent
 import android.os.Build
 import android.os.Bundle
@@ -66,15 +65,13 @@ class MainActivity : ComponentActivity() {
     private var busy by mutableStateOf(false)
     private var batteryPercent by mutableIntStateOf(-1)
     private var batteryCharging by mutableStateOf(false)
-    private var batteryLastFrame by mutableStateOf("Aguardando pacote de bateria.")
+    private var batteryLastFrame by mutableStateOf("Leitura automática pausada para preservar a comunicação USB.")
     private var batteryInterfaceId by mutableIntStateOf(-1)
     private var hzTestActive by mutableStateOf(false)
     private var detectedHz by mutableIntStateOf(0)
     private var hzSamples by mutableIntStateOf(0)
     private val hzTimestamps = java.util.ArrayDeque<Long>()
     private var lastHzUiUpdate = 0L
-    @Volatile private var stopBatteryRead = false
-    private var batteryThread: Thread? = null
 
     private val permissionAction by lazy { "$packageName.USB_PERMISSION" }
     private val permissionReceiver = object : BroadcastReceiver() {
@@ -147,14 +144,9 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            var showSplash by remember { mutableStateOf(true) }
-            LaunchedEffect(Unit) {
-                delay(3000)
-                showSplash = false
-            }
             MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Color(0xFFE5484D), secondary = Color(0xFFFF8585), background = Color(0xFF100D10), surface = Color(0xFF1B1518), onSurface = Color(0xFFF7ECEC))) {
                 Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF100D10)) {
-                    if (showSplash) X11Splash() else X11Dashboard(
+                    X11Dashboard(
                         status = status, details = details, busy = busy,
                         batteryPercent = batteryPercent, batteryCharging = batteryCharging,
                         batteryLastFrame = batteryLastFrame, batteryInterfaceId = batteryInterfaceId,
@@ -223,18 +215,24 @@ class MainActivity : ComponentActivity() {
             scanForReceiver()
             return
         }
+        if (busy) return
         busy = true
         status = "Enviando configuração e verificando a resposta do mouse..."
-        stopBatteryMonitor()
         Thread {
-            val result = action(device)
+            val result = try {
+                action(device)
+            } catch (error: Exception) {
+                UsbInspectionResult(
+                    "Falha ao comunicar com o X11.",
+                    error.message ?: error.javaClass.simpleName
+                )
+            }
             runOnUiThread {
                 status = result.status
                 details = result.details
                 busy = false
-                startBatteryMonitor(device)
             }
-        }.start()
+        }.apply { name = "X11-Usb-Command"; isDaemon = true; start() }
     }
 
     private fun runAdvancedDiagnostic() {
@@ -268,114 +266,32 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun inspectDevice(device: UsbDevice) {
-        stopBatteryMonitor()
+        if (busy) return
         busy = true
         status = "Receptor reconhecido. Lendo identificação e configurações..."
         Thread {
-            val result = X11UsbController.inspect(usbManager, device)
+            val result = try {
+                X11UsbController.inspect(usbManager, device)
+            } catch (error: Exception) {
+                UsbInspectionResult(
+                    "Falha ao ler o receptor X11.",
+                    error.message ?: error.javaClass.simpleName
+                )
+            }
             runOnUiThread {
                 status = result.status
                 details = result.details
                 busy = false
-                startBatteryMonitor(device)
             }
-        }.start()
-    }
-
-    private fun stopBatteryMonitor() {
-        stopBatteryRead = true
-        batteryThread?.interrupt()
-        try { batteryThread?.join(2800) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
-        batteryThread = null
-    }
-
-    private fun startBatteryMonitor(device: UsbDevice) {
-        if (device.productId != X11UsbController.PID_RECEIVER) return
-        stopBatteryRead = false
-        batteryPercent = -1
-        batteryCharging = false
-        batteryLastFrame = "Aguardando pacote de bateria."
-        batteryInterfaceId = -1
-        batteryThread = Thread {
-            val connection = usbManager.openDevice(device) ?: return@Thread
-            val hid = (0 until device.interfaceCount).map { device.getInterface(it) }
-                .firstOrNull { it.id == 2 && it.interfaceClass == UsbConstants.USB_CLASS_HID }
-            if (hid == null || !connection.claimInterface(hid, true)) { connection.close(); return@Thread }
-            try {
-                val endpoint = (0 until hid.endpointCount).map { hid.getEndpoint(it) }
-                    .firstOrNull { it.direction == UsbConstants.USB_DIR_IN && it.type == UsbConstants.USB_ENDPOINT_XFER_INT }
-                    ?: return@Thread
-                val packet = ByteArray(endpoint.maxPacketSize)
-                var lastValidEventAt = 0L
-                var staleStateCleared = false
-                while (!stopBatteryRead && !Thread.currentThread().isInterrupted) {
-                    val count = connection.bulkTransfer(endpoint, packet, packet.size, 2500)
-                    if (count >= 5) {
-                        val event = X11Protocol.parseBatteryEvent(packet.copyOf(count))
-                        if (event != null) {
-                            lastValidEventAt = android.os.SystemClock.elapsedRealtime()
-                            staleStateCleared = false
-                            val rawFrame = packet.copyOf(count).joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
-                            runOnUiThread {
-                                batteryPercent = event.first
-                                batteryCharging = event.second
-                                batteryLastFrame = rawFrame
-                                batteryInterfaceId = hid.id
-                            }
-                        }
-                    }
-                    // A bateria só permanece visível enquanto houver evento válido recente.
-                    // O receptor pode enviar relatórios de bateria de forma esparsa; após 60 s
-                    // sem evento, removemos o valor antigo em vez de apresentá-lo como atual.
-                    if (!staleStateCleared && lastValidEventAt != 0L &&
-                        android.os.SystemClock.elapsedRealtime() - lastValidEventAt > 60_000L) {
-                        staleStateCleared = true
-                        runOnUiThread { batteryPercent = -1; batteryCharging = false; batteryLastFrame = "Sem pacote válido há mais de 60 s." }
-                    }
-                }
-            } finally {
-                try { connection.releaseInterface(hid) } catch (_: Exception) {}
-                connection.close()
-            }
-        }.apply { name = "X11-Battery-Monitor"; isDaemon = true; start() }
+        }.apply { name = "X11-Usb-Inspect"; isDaemon = true; start() }
     }
 
     override fun onDestroy() {
-        stopBatteryMonitor()
         try {
             unregisterReceiver(permissionReceiver)
         } catch (_: IllegalArgumentException) {
         }
         super.onDestroy()
-    }
-}
-
-@androidx.compose.runtime.Composable
-private fun X11Splash() {
-    val transition = rememberInfiniteTransition(label = "splash-logo")
-    val pulse = transition.animateFloat(0.985f, 1.015f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "logo-pulse").value
-    val glitch = transition.animateFloat(-1.5f, 1.5f, infiniteRepeatable(tween(240, easing = LinearEasing), RepeatMode.Reverse), label = "logo-glitch").value
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF08090B), Color(0xFF171216), Color(0xFF08090B)))), contentAlignment = Alignment.Center) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val gap = 7.dp.toPx()
-            var y = 0f
-            while (y < size.height) {
-                drawLine(Color.White.copy(alpha = 0.025f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 1.dp.toPx())
-                y += gap
-            }
-            drawLine(Color(0xFFB83240).copy(alpha = 0.42f), androidx.compose.ui.geometry.Offset(size.width * 0.14f, size.height * 0.68f), androidx.compose.ui.geometry.Offset(size.width * 0.86f, size.height * 0.32f), 2.dp.toPx())
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy((-7).dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-            Box(contentAlignment = Alignment.Center) {
-                Text("X11", fontSize = 104.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, letterSpacing = (-8).sp, color = Color(0xFFB83240).copy(alpha = 0.72f), modifier = Modifier.graphicsLayer { translationX = -glitch - 3f; translationY = 4f; rotationZ = -5f; scaleX = pulse; scaleY = pulse })
-                Text("X11", fontSize = 104.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, letterSpacing = (-8).sp, color = Color(0xFFF4F0F0), style = MaterialTheme.typography.displayLarge.copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0xCCB83240), blurRadius = 24f)), modifier = Modifier.graphicsLayer { translationX = glitch; rotationZ = -5f; scaleX = pulse; scaleY = pulse })
-            }
-            Text("ARAÚJO", fontSize = 34.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, letterSpacing = 2.sp, color = Color(0xFFE6E0E1), style = MaterialTheme.typography.headlineLarge.copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0xCCB83240), blurRadius = 18f)), modifier = Modifier.graphicsLayer { rotationZ = -2f })
-            Spacer(Modifier.height(12.dp))
-            Text("MOUSE CONTROL", color = Color(0xFFB9AEB0), fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, letterSpacing = 4.sp)
-            Spacer(Modifier.height(26.dp))
-            Box(Modifier.width(54.dp).height(3.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFB83240), Color.Transparent))))
-        }
     }
 }
 
@@ -399,16 +315,15 @@ private fun X11Dashboard(
     onApplyLighting: (Int, List<Int>, Int, Int, Int) -> Unit,
     onApplyButtonMapping: (List<String>) -> Unit
 ) {
-    val glow = rememberInfiniteTransition(label = "x11-glow").animateFloat(0.25f, 0.8f, infiniteRepeatable(tween(1500), RepeatMode.Reverse), label = "glow").value
     Column(
-        modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF28171B), Color(0xFF100D10), Color(0xFF100D10)))).verticalScroll(rememberScrollState()).padding(20.dp),
+        modifier = Modifier.fillMaxSize().background(Color(0xFF17191D)).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text(
-                    "X11",
-                    color = Color(0xFFFF5963),
+                    "X11 ARAÚJO",
+                    color = Color(0xFFE34B52),
                     fontSize = 25.sp,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
                     fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
@@ -416,10 +331,10 @@ private fun X11Dashboard(
                     letterSpacing = 1.sp
                 )
                 Text(
-                    "ARAÚJO",
+                    "ATTACK SHARK X11",
                     color = Color.White,
                     fontSize = 29.sp,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Cursive,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
                     fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                     letterSpacing = 1.sp,
@@ -427,41 +342,41 @@ private fun X11Dashboard(
                         shadow = androidx.compose.ui.graphics.Shadow(Color(0x99FF3545), blurRadius = 10f)
                     )
                 )
-                Text("MOUSE CONTROL CENTER", color = Color(0xFFBBA9AB), style = MaterialTheme.typography.labelSmall)
+                Text("MOUSE CONTROL", color = Color(0xFFADB3BD), style = MaterialTheme.typography.labelSmall)
             }
-            Box(Modifier.size(62.dp).background(Brush.radialGradient(listOf(Color(0xFFE5484D).copy(alpha = glow), Color(0xFF492126))), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { Text("X11", fontWeight = androidx.compose.ui.text.font.FontWeight.Black) }
+            Box(Modifier.size(62.dp).background(Color(0xFF292D34), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) { Text("X11", color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Black) }
         }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1417)),
-            shape = RoundedCornerShape(26.dp)
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF24272D)),
+            shape = RoundedCornerShape(18.dp)
         ) {
             Column(
                 modifier = Modifier
-                    .background(Brush.linearGradient(listOf(Color(0xFF321A1F), Color(0xFF191316), Color(0xFF241519))))
+                    .background(Color(0xFF24272D))
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("ENERGIA DO DISPOSITIVO", color = Color(0xFFFF666B), style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
+                        Text("ENERGIA DO DISPOSITIVO", color = Color(0xFFE34B52), style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
                         Text("Bateria X11", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     }
-                    Text(if (batteryPercent >= 0 && batteryCharging) "⚡ CARREGANDO" else if (batteryPercent >= 0) "● SINAL RECEBIDO" else "○ SEM SINAL", color = if (batteryPercent >= 0) Color(0xFFFF666B) else Color(0xFFFFC078), style = MaterialTheme.typography.labelSmall)
+                    Text(if (batteryPercent >= 0 && batteryCharging) "⚡ CARREGANDO" else if (batteryPercent >= 0) "● SINAL RECEBIDO" else "○ SEM SINAL", color = if (batteryPercent >= 0) Color(0xFFE34B52) else Color(0xFFFFC078), style = MaterialTheme.typography.labelSmall)
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(112.dp)) {
                         androidx.compose.material3.CircularProgressIndicator(
                             progress = { if (batteryPercent >= 0) batteryPercent.coerceIn(0, 100) / 100f else 0f },
                             modifier = Modifier.fillMaxSize(),
-                            color = if (batteryPercent in 0..20) Color(0xFFFF5963) else Color(0xFFFF656B),
-                            trackColor = Color(0xFF553037),
+                            color = if (batteryPercent in 0..20) Color(0xFFE34B52) else Color(0xFFFF656B),
+                            trackColor = Color(0xFF3A3E46),
                             strokeWidth = 9.dp
                         )
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(if (batteryPercent >= 0) "$batteryPercent%" else "--", style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, color = Color.White)
-                            Text("CARGA", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                            Text("CARGA", color = Color(0xFFADB3BD), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                         }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -479,14 +394,14 @@ private fun X11Dashboard(
                         )
                         Text(
                             if (batteryPercent >= 0) "Percentual recebido no pacote do receptor; confira o pacote bruto abaixo." else "Aguardando um pacote de bateria válido do receptor 2.4 GHz.",
-                            color = Color(0xFFC2B0B2),
+                            color = Color(0xFFADB3BD),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF63383E)))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("PACOTE BRUTO: $batteryLastFrame", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.bodySmall)
+                    Text("PACOTE BRUTO: $batteryLastFrame", color = Color(0xFFADB3BD), style = MaterialTheme.typography.bodySmall)
                     Text(if (batteryInterfaceId >= 0) "Interface USB de leitura: $batteryInterfaceId" else "Interface USB: ainda não identificada", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.bodySmall)
                     Text("A bateria só é exibida quando chega um pacote válido; ausência de sinal não será convertida em 100%.", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.bodySmall)
                     Text("MONITORAMENTO DE ENERGIA", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
@@ -497,11 +412,11 @@ private fun X11Dashboard(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1417)),
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF24272D)),
             shape = RoundedCornerShape(26.dp)
         ) {
             Column(
-                modifier = Modifier.background(Brush.linearGradient(listOf(Color(0xFF321A1F), Color(0xFF191316), Color(0xFF241519)))).padding(18.dp),
+                modifier = Modifier.background(Color(0xFF24272D)).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -517,7 +432,7 @@ private fun X11Dashboard(
                             progress = { (detectedHz.coerceIn(0, 1000) / 1000f) },
                             modifier = Modifier.fillMaxSize(),
                             color = Color(0xFFFF656B),
-                            trackColor = Color(0xFF553037),
+                            trackColor = Color(0xFF3A3E46),
                             strokeWidth = 9.dp
                         )
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -538,7 +453,7 @@ private fun X11Dashboard(
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
+        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF24272D)), shape = RoundedCornerShape(18.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Conexão 2.4 GHz / USB", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
@@ -550,7 +465,7 @@ private fun X11Dashboard(
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
+        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF24272D)), shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Diagnóstico", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
@@ -597,7 +512,7 @@ private fun X11Dashboard(
                 Button(onClick = { onApplyPolling(1000) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 1000 Hz") }
                 Text("A confirmação aparece no resultado: ACK recebido + leitura do relatório 0x06 igual ao valor enviado.", style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
-                Text("Seis estágios de DPI", style = MaterialTheme.typography.titleSmall)
+                Text("Seis estágios de DPI · máximo 22.000", style = MaterialTheme.typography.titleSmall)
                 Text("Selecione qual estágio ficará ativo no mouse:", style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     (1..6).forEach { stage ->
@@ -610,16 +525,31 @@ private fun X11Dashboard(
                     }
                 }
                 dpiValues.forEachIndexed { index, value ->
-                    OutlinedTextField(
-                        value = value,
-                        onValueChange = { updated -> dpiValues[index] = updated.filter(Char::isDigit).take(5) },
-                        label = { Text("Estágio ${index + 1} (50–22000)") },
-                        singleLine = true,
-                        enabled = !busy,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Column {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Estágio ${index + 1}", color = if (activeDpiStage == index + 1) Color(0xFFE34B52) else Color(0xFFADB3BD))
+                            Text("${value} DPI", color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        }
+                        Slider(
+                            value = (value.toIntOrNull() ?: 800).coerceIn(50, 22000).toFloat(),
+                            onValueChange = {
+                                val rawDpi = it.toInt().coerceIn(50, 22000)
+                                // O protocolo do X11 aceita passos de 50 DPI até 10.000
+                                // e de 100 DPI acima disso; arredondar evita comandos inválidos.
+                                val snappedDpi = if (rawDpi <= 10000) {
+                                    ((rawDpi + 25) / 50) * 50
+                                } else {
+                                    ((rawDpi + 50) / 100) * 100
+                                }
+                                dpiValues[index] = snappedDpi.coerceIn(50, 22000).toString()
+                            },
+                            valueRange = 50f..22000f,
+                            enabled = !busy,
+                            steps = 0
+                        )
+                    }
                 }
+                Text("Limite oficial do Attack Shark X11: 22.000 DPI.", color = Color(0xFFADB3BD), style = MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Text("Angle Snap")
                     Switch(checked = angleSnap, onCheckedChange = { angleSnap = it }, enabled = !busy)
