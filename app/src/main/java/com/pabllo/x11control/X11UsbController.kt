@@ -18,7 +18,7 @@ object X11UsbController {
     @Volatile private var lastSetTransfer = Int.MIN_VALUE
     @Volatile private var lastGetTransfer = Int.MIN_VALUE
     @Volatile private var lastTransportDiagnostic = "Nenhuma transferência executada."
-    private val reportSizes = mapOf(0x04 to 56, 0x05 to 15, 0x06 to 9, 0x0B to 8, 0xA0 to 8)
+    private val reportSizes = mapOf(0x04 to 56, 0x05 to 15, 0x06 to 9, 0x08 to 59, 0x0B to 8, 0xA0 to 8)
 
     fun inspect(manager: UsbManager, device: UsbDevice): UsbInspectionResult {
         val connection = manager.openDevice(device)
@@ -203,6 +203,15 @@ object X11UsbController {
         return applyAndVerify(manager, device, report)
     }
 
+    fun setButtonMapping(manager: UsbManager, device: UsbDevice, actions: List<String>): UsbInspectionResult {
+        val report = try {
+            X11Protocol.buttonMapReport(actions)
+        } catch (error: IllegalArgumentException) {
+            return UsbInspectionResult("Mapeamento de botões inválido.", error.message ?: "Confira as ações selecionadas.")
+        }
+        return applyAndVerify(manager, device, report)
+    }
+
     fun setLighting(
         manager: UsbManager,
         device: UsbDevice,
@@ -248,6 +257,9 @@ object X11UsbController {
                 val reportId = report[0].toInt() and 0xFF
                 val ack = sendFeatureUntilAck(connection, item, input, reportId, report)
                 if (!ack.success) return UsbInspectionResult("O receptor não confirmou a alteração.", ack.details)
+                if (reportId == 0x08) {
+                    return UsbInspectionResult("Mapeamento enviado e confirmado por ACK.", "O receptor confirmou o relatório de botões. O firmware não oferece leitura de retorno para o mapa 0x08; a conferência final é funcional, pressionando os botões.")
+                }
                 val actual = readFeature(connection, item, reportId, 1)
                     ?: return UsbInspectionResult("ACK recebido, mas a releitura falhou.", lastTransportDiagnostic)
                 val matches = when (reportId) {
