@@ -21,8 +21,8 @@ android {
         applicationId = "com.pabllo.x11control"
         minSdk = 26
         targetSdk = 35
-        versionCode = 27
-        versionName = "0.2.17"
+        versionCode = 28
+        versionName = "0.2.18"
     }
 
     signingConfigs {
