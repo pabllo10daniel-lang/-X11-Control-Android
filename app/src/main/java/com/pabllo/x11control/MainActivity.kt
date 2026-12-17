@@ -258,6 +258,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        stopBatteryMonitor()
         try {
             unregisterReceiver(permissionReceiver)
         } catch (_: IllegalArgumentException) {
@@ -280,12 +281,6 @@ private fun X11Dashboard(
     onApplyLighting: (Int, List<Int>, Int, Int, Int) -> Unit
 ) {
     val glow = rememberInfiniteTransition(label = "x11-glow").animateFloat(0.25f, 0.8f, infiniteRepeatable(tween(1500), RepeatMode.Reverse), label = "glow").value
-    var red by remember { mutableFloatStateOf(0f) }
-    var green by remember { mutableFloatStateOf(1f) }
-    var blue by remember { mutableFloatStateOf(0f) }
-    var speed by remember { mutableFloatStateOf(6f) }
-    var brightness by remember { mutableFloatStateOf(8f) }
-    var debounce by remember { mutableFloatStateOf(4f) }
     Column(
         modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF15263D), Color(0xFF080B12), Color(0xFF080B12)))).verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
