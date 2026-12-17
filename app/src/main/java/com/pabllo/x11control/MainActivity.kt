@@ -94,19 +94,26 @@ class MainActivity : ComponentActivity() {
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (hzTestActive && event.action == MotionEvent.ACTION_HOVER_MOVE &&
             (event.source and android.view.InputDevice.SOURCE_MOUSE) == android.view.InputDevice.SOURCE_MOUSE) {
-            val timestamp = if (Build.VERSION.SDK_INT >= 29) event.eventTimeNano else event.eventTime * 1_000_000L
+            // Use callback arrival time: MotionEvent does not expose eventTimeNano
+            // through the compile SDK used by this project. This estimates Android-delivered
+            // mouse motion events, not the USB receiver's raw polling frequency.
+            val timestamp = System.nanoTime()
             synchronized(hzTimestamps) {
                 hzTimestamps.addLast(timestamp)
                 while (hzTimestamps.isNotEmpty() && timestamp - hzTimestamps.peekFirst() > 1_000_000_000L) {
                     hzTimestamps.removeFirst()
                 }
-                hzSamples = hzTimestamps.size
-                if (hzTimestamps.size >= 2) {
-                    val elapsed = hzTimestamps.peekLast() - hzTimestamps.peekFirst()
-                    if (elapsed > 0) detectedHz = (((hzTimestamps.size - 1) * 1_000_000_000L) / elapsed).toInt()
-                }
                 val now = android.os.SystemClock.elapsedRealtime()
-                if (now - lastHzUiUpdate >= 120L) lastHzUiUpdate = now
+                if (now - lastHzUiUpdate >= 120L) {
+                    hzSamples = hzTimestamps.size
+                    if (hzTimestamps.size >= 2) {
+                        val elapsed = hzTimestamps.peekLast() - hzTimestamps.peekFirst()
+                        if (elapsed > 0) detectedHz = (((hzTimestamps.size - 1) * 1_000_000_000L) / elapsed).toInt()
+                    } else {
+                        detectedHz = 0
+                    }
+                    lastHzUiUpdate = now
+                }
             }
         }
         return super.dispatchGenericMotionEvent(event)
