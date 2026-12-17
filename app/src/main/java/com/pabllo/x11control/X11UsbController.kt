@@ -210,11 +210,13 @@ object X11UsbController {
         red: Int = 0,
         green: Int = 255,
         blue: Int = 0,
-        debounce: Int = 4
+        debounce: Int = 4,
+        speed: Int = 6,
+        brightness: Int = 8
     ): UsbInspectionResult {
         val report = try {
             X11Protocol.lightingReport(
-                mode = mode, speed = 6, brightness = 8,
+                mode = mode, speed = speed, brightness = brightness,
                 red = red, green = green, blue = blue,
                 sleepMinutes = 1, deepSleepMinutes = 10, debounce = debounce
             )
