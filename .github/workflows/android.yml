@@ -66,3 +66,5 @@ jobs:
           name: X11-Araujo-v${{ steps.version.outputs.version }}
           path: dist/*.apk
           if-no-files-found: error
+
+# Rebuild after configuring the persistent release-signing secrets.
