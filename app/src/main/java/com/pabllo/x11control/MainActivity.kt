@@ -399,16 +399,15 @@ private fun X11Dashboard(
     onApplyLighting: (Int, List<Int>, Int, Int, Int) -> Unit,
     onApplyButtonMapping: (List<String>) -> Unit
 ) {
-    val glow = rememberInfiniteTransition(label = "x11-glow").animateFloat(0.25f, 0.8f, infiniteRepeatable(tween(1500), RepeatMode.Reverse), label = "glow").value
     Column(
-        modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF28171B), Color(0xFF100D10), Color(0xFF100D10)))).verticalScroll(rememberScrollState()).padding(20.dp),
+        modifier = Modifier.fillMaxSize().background(Color(0xFF17191D)).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text(
-                    "X11",
-                    color = Color(0xFFFF5963),
+                    "X11 ARAÚJO",
+                    color = Color(0xFFE34B52),
                     fontSize = 25.sp,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
                     fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
@@ -416,10 +415,10 @@ private fun X11Dashboard(
                     letterSpacing = 1.sp
                 )
                 Text(
-                    "ARAÚJO",
+                    "ATTACK SHARK X11",
                     color = Color.White,
                     fontSize = 29.sp,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Cursive,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
                     fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                     letterSpacing = 1.sp,
@@ -429,23 +428,23 @@ private fun X11Dashboard(
                 )
                 Text("MOUSE CONTROL", color = Color(0xFFADB3BD), style = MaterialTheme.typography.labelSmall)
             }
-            Box(Modifier.size(62.dp).background(Brush.radialGradient(listOf(Color(0xFFE5484D).copy(alpha = glow), Color(0xFF492126))), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { Text("X11", fontWeight = androidx.compose.ui.text.font.FontWeight.Black) }
+            Box(Modifier.size(62.dp).background(Color(0xFF292D34), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) { Text("X11", color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Black) }
         }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1417)),
-            shape = RoundedCornerShape(26.dp)
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF24272D)),
+            shape = RoundedCornerShape(18.dp)
         ) {
             Column(
                 modifier = Modifier
-                    .background(Brush.linearGradient(listOf(Color(0xFF321A1F), Color(0xFF191316), Color(0xFF241519))))
+                    .background(Color(0xFF24272D))
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("ENERGIA DO DISPOSITIVO", color = Color(0xFFFF666B), style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
+                        Text("ENERGIA DO DISPOSITIVO", color = Color(0xFFE34B52), style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
                         Text("Bateria X11", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     }
                     Text(if (batteryPercent >= 0 && batteryCharging) "⚡ CARREGANDO" else if (batteryPercent >= 0) "● SINAL RECEBIDO" else "○ SEM SINAL", color = if (batteryPercent >= 0) Color(0xFFFF666B) else Color(0xFFFFC078), style = MaterialTheme.typography.labelSmall)
@@ -455,13 +454,13 @@ private fun X11Dashboard(
                         androidx.compose.material3.CircularProgressIndicator(
                             progress = { if (batteryPercent >= 0) batteryPercent.coerceIn(0, 100) / 100f else 0f },
                             modifier = Modifier.fillMaxSize(),
-                            color = if (batteryPercent in 0..20) Color(0xFFFF5963) else Color(0xFFFF656B),
-                            trackColor = Color(0xFF553037),
+                            color = if (batteryPercent in 0..20) Color(0xFFE34B52) else Color(0xFFFF656B),
+                            trackColor = Color(0xFF3A3E46),
                             strokeWidth = 9.dp
                         )
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(if (batteryPercent >= 0) "$batteryPercent%" else "--", style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, color = Color.White)
-                            Text("CARGA", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                            Text("CARGA", color = Color(0xFFADB3BD), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                         }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -479,7 +478,7 @@ private fun X11Dashboard(
                         )
                         Text(
                             if (batteryPercent >= 0) "Percentual recebido no pacote do receptor; confira o pacote bruto abaixo." else "Aguardando um pacote de bateria válido do receptor 2.4 GHz.",
-                            color = Color(0xFFC2B0B2),
+                            color = Color(0xFFADB3BD),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -538,7 +537,7 @@ private fun X11Dashboard(
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
+        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF24272D)), shape = RoundedCornerShape(18.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Conexão 2.4 GHz / USB", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
