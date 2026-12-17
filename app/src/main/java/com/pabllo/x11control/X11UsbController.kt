@@ -103,114 +103,63 @@ object X11UsbController {
     }
 
 
-    // Diagnóstico opt-in: desconecta temporariamente apenas o driver da interface HID genérica 2.
-    // releaseInterface() permite que o Android reconecte o driver do kernel.
-    fun advancedInterface2Diagnostic(manager: UsbManager, device: UsbDevice): UsbInspectionResult {
+    // Captura opt-in do evento espontâneo de bateria. Reivindica a interface HID 2
+    // somente durante a janela de escuta e libera-a imediatamente ao terminar.
+    fun advancedBatteryCapture(manager: UsbManager, device: UsbDevice, timeoutMs: Int = 2600): BatteryReadResult {
+        if (device.vendorId != VID || device.productId != PID_RECEIVER) {
+            return BatteryReadResult("Captura indisponível.", "Conecte o receptor 2.4 GHz 1D57:FA60.")
+        }
         val connection = manager.openDevice(device)
-            ?: return UsbInspectionResult("Não foi possível abrir o dispositivo USB.", "Confira a permissão USB.")
+            ?: return BatteryReadResult("Não foi possível abrir o receptor.", "Confira a permissão USB.")
         try {
             val item = (0 until device.interfaceCount)
                 .map { device.getInterface(it) }
                 .firstOrNull { it.id == 2 && it.interfaceClass == UsbConstants.USB_CLASS_HID }
-                ?: return UsbInspectionResult("Interface 2 não encontrada.", describeInterfaces(device))
-
-            val output = StringBuilder()
-            output.appendLine("Diagnóstico avançado da interface 2")
-            output.appendLine("Apenas a interface HID genérica 2 será reivindicada temporariamente.")
-            output.appendLine("Nenhum relatório de configuração DPI/RGB será enviado.")
-
-            val claimed = connection.claimInterface(item, true)
-            output.appendLine("claimInterface(2, force=true): $claimed")
-            if (!claimed) {
-                output.appendLine("O Android não conseguiu reivindicar a interface mesmo com force=true.")
-                return UsbInspectionResult("A interface 2 continua inacessível.", output.toString())
-            }
-
-            try {
-                // Battery telemetry is pushed asynchronously by the receiver on the
-                // interrupt-IN event collection; it is not obtained with GET_REPORT.
-                // This explicit diagnostic temporarily reserves interface 2 because
-                // Android's HID driver normally owns its interrupt-IN stream.
-                val eventEndpoint = (0 until item.endpointCount)
-                    .map { item.getEndpoint(it) }
-                    .firstOrNull {
-                        it.direction == UsbConstants.USB_DIR_IN &&
-                            it.type == UsbConstants.USB_ENDPOINT_XFER_INT
-                    }
-                if (eventEndpoint != null) {
-                    val eventBuffer = ByteArray(maxOf(8, eventEndpoint.maxPacketSize))
-                    val deadline = android.os.SystemClock.elapsedRealtime() + 2600
-                    var lastEvent = ""
-                    while (android.os.SystemClock.elapsedRealtime() < deadline) {
-                        val remaining = (deadline - android.os.SystemClock.elapsedRealtime()).toInt().coerceAtLeast(1)
-                        val count = connection.bulkTransfer(
-                            eventEndpoint, eventBuffer, eventBuffer.size, minOf(400, remaining)
-                        )
-                        if (count <= 0) continue
-                        val frame = eventBuffer.copyOf(count)
-                        lastEvent = frame.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
-                        val battery = X11Protocol.parseBatteryEvent(frame)
-                        if (battery != null) {
-                            output.appendLine("Evento de bateria recebido: $lastEvent")
-                            output.appendLine("Carga: ${battery.first}% · ${if (battery.second) "carregando" else "sem carregamento"}")
-                            return UsbInspectionResult(
-                                "Bateria do Attack Shark X11 recebida!",
-                                output.toString()
-                            )
-                        }
-                    }
-                    output.appendLine(
-                        if (lastEvent.isEmpty()) "Nenhum evento interrupt-IN recebido durante 2,6 segundos."
-                        else "Último evento interrupt-IN: $lastEvent (não era um pacote de bateria válido)."
-                    )
-                } else {
-                    output.appendLine("Interface 2 não expõe endpoint interrupt-IN.")
+                ?: return BatteryReadResult("Interface HID 2 não encontrada.", describeInterfaces(device))
+            val eventEndpoint = (0 until item.endpointCount)
+                .map { item.getEndpoint(it) }
+                .firstOrNull {
+                    it.direction == UsbConstants.USB_DIR_IN &&
+                        it.type == UsbConstants.USB_ENDPOINT_XFER_INT
                 }
+                ?: return BatteryReadResult("Endpoint de eventos não encontrado.", "A interface HID 2 não expõe interrupt-IN.", interfaceId = item.id)
 
-                val descriptor = ByteArray(230)
-                val descriptorBytes = connection.controlTransfer(
-                    0x81, 0x06, 0x2200, item.id, descriptor, descriptor.size, 1500
+            if (!connection.claimInterface(item, true)) {
+                return BatteryReadResult(
+                    "A interface HID 2 não pôde ser reservada.",
+                    "O Android recusou claimInterface(force=true). Nenhum pacote foi capturado.",
+                    interfaceId = item.id
                 )
-                output.appendLine("GET_DESCRIPTOR Report após claim: $descriptorBytes / 230 bytes")
-                if (descriptorBytes > 0) {
-                    output.appendLine("Descritor: " + descriptor.copyOf(descriptorBytes).joinToString(" ") {
-                        "%02X".format(it.toInt() and 0xFF)
-                    })
-                }
-
-                val version = readFeature(connection, item, 0x0B, 0)
-                if (version != null) {
-                    output.appendLine("Relatório 0x0B: " + version.joinToString(" ") {
-                        "%02X".format(it.toInt() and 0xFF)
-                    })
-                    val valid = version.getOrNull(1)?.toInt()?.and(0xFF) == 0x08 &&
-                        version.getOrNull(2)?.toInt()?.and(0xFF) == 0x55
-                    output.appendLine("Identificação X11 válida: $valid")
-                    if (valid) {
-                        // Somente leitura: buscar os três blocos básicos de configuração.
-                        for ((reportId, label, flag) in listOf(
-                            Triple(0x06, "Polling", 1),
-                            Triple(0x05, "Iluminação/debounce", 1),
-                            Triple(0x04, "DPI", 1)
-                        )) {
-                            val data = readFeature(connection, item, reportId, flag)
-                            if (data != null) {
-                                output.appendLine("$label (0x%02X): ".format(reportId) +
-                                    data.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) })
-                            } else {
-                                output.appendLine("$label (0x%02X): falhou — $lastTransportDiagnostic".format(reportId))
-                            }
-                        }
-                    }
-                } else {
-                    output.appendLine("Relatório 0x0B não respondeu: $lastTransportDiagnostic")
-                }
-            } finally {
-                val released = connection.releaseInterface(item)
-                output.appendLine("releaseInterface(2): $released")
-                output.appendLine("O Android foi solicitado a reconectar o driver USB.")
             }
-            return UsbInspectionResult("Diagnóstico avançado concluído.", output.toString())
+            try {
+                val buffer = ByteArray(maxOf(8, eventEndpoint.maxPacketSize))
+                val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs
+                var lastFrame = ""
+                while (android.os.SystemClock.elapsedRealtime() < deadline) {
+                    val remaining = (deadline - android.os.SystemClock.elapsedRealtime()).toInt().coerceAtLeast(1)
+                    val count = connection.bulkTransfer(eventEndpoint, buffer, buffer.size, minOf(400, remaining))
+                    if (count <= 0) continue
+                    val frame = buffer.copyOf(count)
+                    lastFrame = frame.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
+                    val battery = X11Protocol.parseBatteryEvent(frame)
+                    if (battery != null) {
+                        return BatteryReadResult(
+                            "Bateria do Attack Shark X11 recebida!",
+                            "Evento espontâneo válido capturado na interface ${item.id}. O driver USB foi liberado ao concluir.",
+                            battery.first, battery.second, item.id, lastFrame
+                        )
+                    }
+                }
+                return BatteryReadResult(
+                    "Nenhum evento de bateria recebido em 2,6 segundos.",
+                    if (lastFrame.isEmpty()) "A interface foi reservada, mas nenhum pacote interrupt-IN chegou durante a captura."
+                    else "Último pacote recebido: $lastFrame. Ele não correspondeu ao formato de bateria esperado.",
+                    interfaceId = item.id,
+                    rawFrame = lastFrame
+                )
+            } finally {
+                connection.releaseInterface(item)
+            }
         } finally {
             connection.close()
         }
