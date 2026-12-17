@@ -238,9 +238,11 @@ object X11UsbController {
     }
 
     /**
-     * One-shot battery probe. It deliberately uses claimInterface(force=false):
-     * if Android already owns the HID interface, we stop rather than detach its driver.
-     * Only a valid X11 0x03/0x40 heartbeat is accepted as battery data.
+     * One-shot battery probe for the 2.4 GHz receiver.
+     * First try HID GET_REPORT(Input, report ID 0x03) over endpoint zero:
+     * this does not claim the mouse interface or detach Android's HID driver.
+     * Only if that safe request yields no valid battery report do we try
+     * claimInterface(force=false); never force-detach the Android driver.
      */
     fun readBatteryEvent(manager: UsbManager, device: UsbDevice, timeoutMs: Int = 2600): BatteryReadResult {
         if (device.vendorId != VID || device.productId != PID_RECEIVER) {
@@ -250,21 +252,56 @@ object X11UsbController {
             ?: return BatteryReadResult("Não foi possível abrir o receptor.", "Confira a permissão USB.")
         val item = (0 until device.interfaceCount).map { device.getInterface(it) }
             .firstOrNull { it.id == 2 && it.interfaceClass == UsbConstants.USB_CLASS_HID }
-            ?: run { connection.close(); return BatteryReadResult("Interface de eventos não encontrada.", describeInterfaces(device)) }
+            ?: run { connection.close(); return BatteryReadResult("Interface HID de eventos não encontrada.", describeInterfaces(device)) }
+
         try {
+            val input = (0 until item.endpointCount).map { item.getEndpoint(it) }
+                .firstOrNull { it.direction == UsbConstants.USB_DIR_IN && it.type == UsbConstants.USB_ENDPOINT_XFER_INT }
+            val reportBuffer = ByteArray(maxOf(8, input?.maxPacketSize ?: 8))
+            // HID class GET_REPORT: Input (0x01), report ID 0x03, interface 2.
+            // EP0 does not take ownership of the interrupt-IN stream used by Android.
+            val controlCount = connection.controlTransfer(
+                0xA1, 0x01, 0x0103, item.id, reportBuffer, reportBuffer.size, 1200
+            )
+            var lastFrame = ""
+            if (controlCount > 0) {
+                val frame = reportBuffer.copyOf(controlCount)
+                lastFrame = frame.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
+                val battery = X11Protocol.parseBatteryEvent(frame)
+                if (battery != null) {
+                    return BatteryReadResult(
+                        "Bateria recebida do Attack Shark X11.",
+                        "GET_REPORT(Input, ID 0x03) respondeu pelo endpoint de controle, sem reservar a interface de eventos.",
+                        battery.first, battery.second, item.id, lastFrame
+                    )
+                }
+            }
+
             if (!connection.claimInterface(item, false)) {
+                val controlInfo = if (controlCount > 0) {
+                    "GET_REPORT(Input, ID 0x03) respondeu $controlCount bytes ($lastFrame), mas o pacote não correspondeu ao formato de bateria esperado."
+                } else {
+                    "GET_REPORT(Input, ID 0x03) no endpoint de controle retornou $controlCount."
+                }
                 return BatteryReadResult(
-                    "Leitura segura não disponível neste momento.",
-                    "O Android está usando a interface de eventos. Não forcei a desconexão do driver para preservar o mouse."
+                    "Interface HID de eventos encontrada; leitura de bateria ainda bloqueada.",
+                    "Interface USB ${item.id} identificada. $controlInfo O Android mantém o controle exclusivo do fluxo interrupt-IN; não forcei a desconexão do driver.",
+                    interfaceId = item.id,
+                    rawFrame = lastFrame
                 )
             }
+
             try {
-                val input = (0 until item.endpointCount).map { item.getEndpoint(it) }
-                    .firstOrNull { it.direction == UsbConstants.USB_DIR_IN && it.type == UsbConstants.USB_ENDPOINT_XFER_INT }
-                    ?: return BatteryReadResult("Endpoint de eventos não encontrado.", "A interface 2 não expõe interrupt-IN.")
+                if (input == null) {
+                    return BatteryReadResult(
+                        "Interface HID encontrada, mas sem endpoint interrupt-IN.",
+                        "Interface USB ${item.id} identificada; não há endpoint de entrada de eventos.",
+                        interfaceId = item.id,
+                        rawFrame = lastFrame
+                    )
+                }
                 val packet = ByteArray(maxOf(8, input.maxPacketSize))
                 val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs
-                var lastFrame = ""
                 while (android.os.SystemClock.elapsedRealtime() < deadline) {
                     val remaining = (deadline - android.os.SystemClock.elapsedRealtime()).toInt().coerceAtLeast(1)
                     val count = connection.bulkTransfer(input, packet, packet.size, minOf(500, remaining))
@@ -275,15 +312,15 @@ object X11UsbController {
                     if (battery != null) {
                         return BatteryReadResult(
                             "Bateria recebida do Attack Shark X11.",
-                            "Heartbeat 0x40 válido recebido sem forçar a desconexão do driver USB.",
+                            "Heartbeat 0x40 válido recebido pela dongle 2.4 GHz.",
                             battery.first, battery.second, item.id, lastFrame
                         )
                     }
                 }
                 return BatteryReadResult(
                     "Nenhum heartbeat de bateria recebido.",
-                    if (lastFrame.isEmpty()) "O receptor não enviou um evento válido durante a janela de leitura. Mova o mouse e tente novamente."
-                    else "Último pacote recebido: $lastFrame. Ele não era um evento de bateria 0x40.",
+                    if (lastFrame.isEmpty()) "Interface USB ${item.id} acessível, mas não enviou evento durante a janela de leitura. GET_REPORT retornou $controlCount."
+                    else "Interface USB ${item.id} acessível. Último pacote: $lastFrame. Não correspondeu ao evento de bateria esperado.",
                     interfaceId = item.id,
                     rawFrame = lastFrame
                 )
