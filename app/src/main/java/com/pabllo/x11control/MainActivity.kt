@@ -359,30 +359,30 @@ private fun X11Splash() {
         label = "glitch-phase"
     ).value
     val pulse = transition.animateFloat(
-        0.94f, 1.10f,
+        0.97f, 1.045f,
         animationSpec = infiniteRepeatable(
             keyframes {
                 durationMillis = 680
-                0.94f at 0
-                1.10f at 180
-                1.02f at 310
-                1.07f at 420
-                0.98f at 540
-                1.04f at 680
+                0.97f at 0
+                1.045f at 180
+                1.015f at 310
+                1.035f at 420
+                0.985f at 540
+                1.02f at 680
             }, RepeatMode.Restart
         ),
         label = "logo-pulse"
     ).value
     val flicker = when {
-        phase < 0.08f -> 0.30f
-        phase in 0.31f..0.39f -> 0.52f
-        phase in 0.72f..0.77f -> 0.42f
+        phase < 0.08f -> 0.58f
+        phase in 0.31f..0.39f -> 0.66f
+        phase in 0.72f..0.77f -> 0.62f
         else -> 0.96f
     }
     val glitchX = when {
-        phase < 0.08f -> 13f
-        phase in 0.31f..0.39f -> -17f
-        phase in 0.72f..0.77f -> 9f
+        phase < 0.08f -> 7f
+        phase in 0.31f..0.39f -> -9f
+        phase in 0.72f..0.77f -> 6f
         else -> ((phase * 100f).toInt() % 5 - 2).toFloat()
     }
     val loading = transition.animateFloat(
@@ -449,11 +449,11 @@ private fun X11Splash() {
                 Text(
                     "X11",
                     color = Color(0xFFBFC0C2).copy(alpha = 0.32f),
-                    fontSize = 112.sp,
+                    fontSize = 98.sp,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
                     fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                    letterSpacing = (-9).sp,
+                    letterSpacing = (-7).sp,
                     modifier = Modifier.graphicsLayer {
                         translationX = -glitchX * 1.7f
                         translationY = 2f
@@ -462,7 +462,7 @@ private fun X11Splash() {
                 )
                 Text(
                     "X11",
-                    color = Color(0xFFFF4652).copy(alpha = 0.48f),
+                    color = Color(0xFFB63B45).copy(alpha = 0.30f),
                     fontSize = 112.sp,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
@@ -483,7 +483,7 @@ private fun X11Splash() {
                     fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                     letterSpacing = (-9).sp,
                     style = MaterialTheme.typography.displayLarge.copy(
-                        shadow = androidx.compose.ui.graphics.Shadow(Color(0x99FF2638), blurRadius = 25f)
+                        shadow = androidx.compose.ui.graphics.Shadow(Color(0x667B252D), blurRadius = 16f)
                     ),
                     modifier = Modifier.graphicsLayer {
                         scaleX = pulse
@@ -529,7 +529,7 @@ private fun X11Splash() {
                 Box(
                     Modifier.fillMaxWidth(loading).height(8.dp)
                         .background(
-                            Brush.horizontalGradient(listOf(Color(0xFF8D202B), Color(0xFFFF4652), Color(0xFFE7E4E4))),
+                            Brush.horizontalGradient(listOf(Color(0xFF6E252D), Color(0xFFC64A53), Color(0xFFB9B6B6))),
                             RoundedCornerShape(2.dp)
                         )
                 )
