@@ -252,12 +252,12 @@ class MainActivity : ComponentActivity() {
         withAuthorizedX11 { device -> X11UsbController.setPollingRate(usbManager, device, hz) }
     }
 
-    private fun applyDpiStages(stages: List<Int>, angleSnap: Boolean, rippleControl: Boolean) {
+    private fun applyDpiStages(stages: List<Int>, activeStage: Int, angleSnap: Boolean, rippleControl: Boolean) {
         withAuthorizedX11 { device ->
             X11UsbController.setDpiStages(
                 usbManager, device,
                 stages = stages,
-                activeStage = 2,
+                activeStage = activeStage,
                 angleSnap = angleSnap,
                 rippleControl = rippleControl
             )
@@ -295,6 +295,8 @@ class MainActivity : ComponentActivity() {
     private fun startBatteryMonitor(device: UsbDevice) {
         if (device.productId != X11UsbController.PID_RECEIVER) return
         stopBatteryRead = false
+        batteryPercent = -1
+        batteryCharging = false
         batteryThread = Thread {
             val connection = usbManager.openDevice(device) ?: return@Thread
             val hid = (0 until device.interfaceCount).map { device.getInterface(it) }
@@ -305,11 +307,25 @@ class MainActivity : ComponentActivity() {
                     .firstOrNull { it.direction == UsbConstants.USB_DIR_IN && it.type == UsbConstants.USB_ENDPOINT_XFER_INT }
                     ?: return@Thread
                 val packet = ByteArray(endpoint.maxPacketSize)
+                var lastValidEventAt = 0L
+                var staleStateCleared = false
                 while (!stopBatteryRead && !Thread.currentThread().isInterrupted) {
                     val count = connection.bulkTransfer(endpoint, packet, packet.size, 2500)
                     if (count >= 5) {
                         val event = X11Protocol.parseBatteryEvent(packet.copyOf(count))
-                        if (event != null) runOnUiThread { batteryPercent = event.first; batteryCharging = event.second }
+                        if (event != null) {
+                            lastValidEventAt = android.os.SystemClock.elapsedRealtime()
+                            staleStateCleared = false
+                            runOnUiThread { batteryPercent = event.first; batteryCharging = event.second }
+                        }
+                    }
+                    // A bateria só permanece visível enquanto houver evento válido recente.
+                    // O receptor pode enviar relatórios de bateria de forma esparsa; após 60 s
+                    // sem evento, removemos o valor antigo em vez de apresentá-lo como atual.
+                    if (!staleStateCleared && lastValidEventAt != 0L &&
+                        android.os.SystemClock.elapsedRealtime() - lastValidEventAt > 60_000L) {
+                        staleStateCleared = true
+                        runOnUiThread { batteryPercent = -1; batteryCharging = false }
                     }
                 }
             } finally {
@@ -406,7 +422,7 @@ private fun X11Dashboard(
     onScan: () -> Unit,
     onAdvancedDiagnostic: () -> Unit,
     onApplyPolling: (Int) -> Unit,
-    onApplyDpi: (List<Int>, Boolean, Boolean) -> Unit,
+    onApplyDpi: (List<Int>, Int, Boolean, Boolean) -> Unit,
     onApplyLighting: (Int, List<Int>, Int, Int, Int) -> Unit
 ) {
     val glow = rememberInfiniteTransition(label = "x11-glow").animateFloat(0.25f, 0.8f, infiniteRepeatable(tween(1500), RepeatMode.Reverse), label = "glow").value
@@ -439,7 +455,7 @@ private fun X11Dashboard(
                         Text("ENERGIA DO DISPOSITIVO", color = Color(0xFF72F5D0), style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
                         Text("Bateria X11", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     }
-                    Text(if (batteryCharging) "⚡ CARREGANDO" else "● AO VIVO", color = Color(0xFF72F5D0), style = MaterialTheme.typography.labelSmall)
+                    Text(if (batteryPercent >= 0 && batteryCharging) "⚡ CARREGANDO" else if (batteryPercent >= 0) "● ATUALIZADO" else "○ SEM SINAL", color = if (batteryPercent >= 0) Color(0xFF72F5D0) else Color(0xFFFFC66D), style = MaterialTheme.typography.labelSmall)
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(112.dp)) {
@@ -478,7 +494,7 @@ private fun X11Dashboard(
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF36516B)))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("MONITORAMENTO DE ENERGIA", color = Color(0xFF9CB3C8), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
-                    Text(if (batteryPercent >= 0) "SINAL RECEBIDO" else "SEM LEITURA", color = Color(0xFF72F5D0), style = MaterialTheme.typography.labelSmall)
+                    Text(if (batteryPercent >= 0) "DADO RECENTE" else "SEM DADO RECENTE", color = if (batteryPercent >= 0) Color(0xFF72F5D0) else Color(0xFFFFC66D), style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -552,6 +568,7 @@ private fun X11Dashboard(
         }
 
         val dpiValues = remember { mutableStateListOf("800", "1600", "2400", "3200", "5000", "22000") }
+        var activeDpiStage by remember { mutableIntStateOf(2) }
         var angleSnap by remember { mutableStateOf(false) }
         var rippleControl by remember { mutableStateOf(false) }
         var lightingMode by remember { mutableIntStateOf(1) }
@@ -572,6 +589,17 @@ private fun X11Dashboard(
                 Button(onClick = { onApplyPolling(1000) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 1000 Hz") }
                 Spacer(Modifier.height(8.dp))
                 Text("Seis estágios de DPI", style = MaterialTheme.typography.titleSmall)
+                Text("Selecione qual estágio ficará ativo no mouse:", style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    (1..6).forEach { stage ->
+                        FilterChip(
+                            selected = activeDpiStage == stage,
+                            onClick = { activeDpiStage = stage },
+                            enabled = !busy,
+                            label = { Text("${stage}") }
+                        )
+                    }
+                }
                 dpiValues.forEachIndexed { index, value ->
                     OutlinedTextField(
                         value = value,
@@ -594,11 +622,11 @@ private fun X11Dashboard(
                 Button(
                     onClick = {
                         val parsed = dpiValues.map { it.toIntOrNull() }
-                        if (parsed.all { it != null }) onApplyDpi(parsed.filterNotNull(), angleSnap, rippleControl)
+                        if (parsed.all { it != null }) onApplyDpi(parsed.filterNotNull(), activeDpiStage, angleSnap, rippleControl)
                     },
                     enabled = !busy && dpiValues.all { value -> value.toIntOrNull()?.let { it in 50..22000 } == true },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Aplicar DPI e ajustes") }
+                ) { Text("Aplicar DPI e ativar estágio ${activeDpiStage}") }
             }
         }
         Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF121927)), shape = RoundedCornerShape(20.dp)) {
