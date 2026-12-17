@@ -36,7 +36,7 @@ object X11UsbController {
             }
 
             val attempts = mutableListOf<String>()
-            for (usbInterface in candidates.filter { it.id == 2 }) {
+            for (usbInterface in candidates) {
                 // Feature reports usam endpoint de controle 0 (EP0). Não reservar
                 // a interface HID: o Android pode estar usando-a para o cursor.
                 // Control transfers em EP0 não exigem claimInterface().
@@ -160,13 +160,17 @@ object X11UsbController {
                 .filter { it.interfaceClass == UsbConstants.USB_CLASS_HID }
                 .sortedBy { if (it.id == 2) 0 else 1 }
 
-            for (usbInterface in interfaces.filter { it.id == 2 }) {
-                // Usar somente EP0 para Feature Reports; não tomar posse da interface
-                // HID que o Android usa para manter o mouse operacional.
+            val attempts = mutableListOf<String>()
+            for (usbInterface in interfaces) {
+                // Testar todas as interfaces HID sem reivindicá-las. O handshake
+                // 0xA0/0x0B é somente leitura e não altera DPI ou iluminação.
                 val version = readFeature(connection, usbInterface, 0x0B, 0)
                 if (version == null ||
                     version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
-                    version.getOrNull(2)?.toInt()?.and(0xFF) != 0x01) continue
+                    version.getOrNull(2)?.toInt()?.and(0xFF) != 0x01) {
+                    attempts += "Interface ${usbInterface.id} (classe ${usbInterface.interfaceClass}, subclasse ${usbInterface.interfaceSubclass}): $lastTransportDiagnostic"
+                    continue
+                }
 
                     val reportId = report[0].toInt() and 0xFF
                     if (!setFeature(connection, usbInterface, reportId, report)) {
@@ -193,7 +197,12 @@ object X11UsbController {
                     UsbInspectionResult("O comando foi enviado, mas a leitura não correspondeu.", "A alteração não foi confirmada. O aplicativo não repetiu o comando.")
                 }
             }
-            return UsbInspectionResult("O dispositivo não foi identificado como Attack Shark X11.", "A gravação foi bloqueada porque o model ID 0x55 não foi confirmado.\n\nDiagnóstico USB: $lastTransportDiagnostic")
+            return UsbInspectionResult(
+                "O dispositivo não foi identificado como Attack Shark X11.",
+                "A gravação foi bloqueada porque o model ID 0x55 não foi confirmado.\n\nInterfaces HID testadas: " +
+                    interfaces.joinToString { it.id.toString() } +
+                    "\n\nDiagnóstico por interface:\n" + attempts.joinToString("\n")
+            )
         } finally {
             connection.close()
         }
