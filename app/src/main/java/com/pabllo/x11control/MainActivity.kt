@@ -427,7 +427,7 @@ private fun X11Dashboard(
                         shadow = androidx.compose.ui.graphics.Shadow(Color(0x99FF3545), blurRadius = 10f)
                     )
                 )
-                Text("MOUSE CONTROL CENTER", color = Color(0xFFBBA9AB), style = MaterialTheme.typography.labelSmall)
+                Text("MOUSE CONTROL", color = Color(0xFFADB3BD), style = MaterialTheme.typography.labelSmall)
             }
             Box(Modifier.size(62.dp).background(Brush.radialGradient(listOf(Color(0xFFE5484D).copy(alpha = glow), Color(0xFF492126))), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { Text("X11", fontWeight = androidx.compose.ui.text.font.FontWeight.Black) }
         }
@@ -597,7 +597,7 @@ private fun X11Dashboard(
                 Button(onClick = { onApplyPolling(1000) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 1000 Hz") }
                 Text("A confirmação aparece no resultado: ACK recebido + leitura do relatório 0x06 igual ao valor enviado.", style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
-                Text("Seis estágios de DPI", style = MaterialTheme.typography.titleSmall)
+                Text("Seis estágios de DPI · máximo 22.000", style = MaterialTheme.typography.titleSmall)
                 Text("Selecione qual estágio ficará ativo no mouse:", style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     (1..6).forEach { stage ->
@@ -610,16 +610,21 @@ private fun X11Dashboard(
                     }
                 }
                 dpiValues.forEachIndexed { index, value ->
-                    OutlinedTextField(
-                        value = value,
-                        onValueChange = { updated -> dpiValues[index] = updated.filter(Char::isDigit).take(5) },
-                        label = { Text("Estágio ${index + 1} (50–22000)") },
-                        singleLine = true,
-                        enabled = !busy,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Column {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Estágio ${index + 1}", color = if (activeDpiStage == index + 1) Color(0xFFE34B52) else Color(0xFFADB3BD))
+                            Text("${value} DPI", color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        }
+                        Slider(
+                            value = (value.toIntOrNull() ?: 800).coerceIn(50, 22000).toFloat(),
+                            onValueChange = { dpiValues[index] = it.toInt().coerceIn(50, 22000).toString() },
+                            valueRange = 50f..22000f,
+                            enabled = !busy,
+                            steps = 0
+                        )
+                    }
                 }
+                Text("Limite oficial do Attack Shark X11: 22.000 DPI.", color = Color(0xFFADB3BD), style = MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Text("Angle Snap")
                     Switch(checked = angleSnap, onCheckedChange = { angleSnap = it }, enabled = !busy)
