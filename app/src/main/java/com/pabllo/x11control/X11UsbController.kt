@@ -282,6 +282,7 @@ object X11UsbController {
         repeat(10) { attempt ->
             if (!setFeature(connection, usbInterface, reportId, report)) {
                 lastRead = "SET_FEATURE retornou $lastSetTransfer bytes; esperado ${report.size}."
+                Thread.sleep(500)
                 return@repeat
             }
             val count = connection.bulkTransfer(input, packet, packet.size, 500)
