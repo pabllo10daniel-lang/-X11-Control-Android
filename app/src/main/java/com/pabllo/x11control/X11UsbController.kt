@@ -381,7 +381,7 @@ object X11UsbController {
             if (input != null) {
                 val packet = ByteArray(input.maxPacketSize)
                 val count = connection.bulkTransfer(input, packet, packet.size, 350)
-                appendLine("Leitura interrupt-IN endpoint \${input.address}: $count bytes")
+                appendLine("Leitura interrupt-IN endpoint ${input.address}: $count bytes")
                 if (count > 0) {
                     appendLine("Pacote IN: " + packet.copyOf(count).joinToString(" ") {
                         "%02X".format(it.toInt() and 0xFF)
