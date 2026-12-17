@@ -37,6 +37,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.*
+import androidx.compose.ui.Alignment
 
 class MainActivity : ComponentActivity() {
     private val usbManager by lazy { getSystemService(USB_SERVICE) as UsbManager }
@@ -77,8 +83,8 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
+            MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Color(0xFF55E6B5), secondary = Color(0xFF8B7CFF), background = Color(0xFF080B12), surface = Color(0xFF121927), onSurface = Color(0xFFEAF0FA))) {
+                Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF080B12)) {
                     X11Dashboard(
                         status = status,
                         details = details,
@@ -219,14 +225,27 @@ private fun X11Dashboard(
     onApplyDpi: (List<Int>, Boolean, Boolean) -> Unit,
     onApplyLighting: (Int, List<Int>, Int, Int, Int) -> Unit
 ) {
+    val glow = rememberInfiniteTransition(label = "x11-glow").animateFloat(0.25f, 0.8f, infiniteRepeatable(tween(1500), RepeatMode.Reverse), label = "glow").value
+    var red by remember { mutableFloatStateOf(0f) }
+    var green by remember { mutableFloatStateOf(1f) }
+    var blue by remember { mutableFloatStateOf(0f) }
+    var speed by remember { mutableFloatStateOf(6f) }
+    var brightness by remember { mutableFloatStateOf(8f) }
+    var debounce by remember { mutableFloatStateOf(4f) }
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF15263D), Color(0xFF080B12), Color(0xFF080B12)))).verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("X11 Control", style = MaterialTheme.typography.headlineMedium)
-        Text("Configurador Android do Attack Shark X11", style = MaterialTheme.typography.bodyMedium)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column {
+                Text("X11", color = Color(0xFF55E6B5), style = MaterialTheme.typography.labelLarge, letterSpacing = androidx.compose.ui.unit.TextUnit(4f, androidx.compose.ui.unit.TextUnitType.Sp))
+                Text("ARAÚJO", style = MaterialTheme.typography.headlineLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Black)
+                Text("MOUSE CONTROL CENTER", color = Color(0xFF91A0B8), style = MaterialTheme.typography.labelSmall)
+            }
+            Box(Modifier.size(62.dp).background(Brush.radialGradient(listOf(Color(0xFF55E6B5).copy(alpha = glow), Color(0xFF20334A)), androidx.compose.foundation.shape.CircleShape), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { Text("X11", fontWeight = androidx.compose.ui.text.font.FontWeight.Black) }
+        }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
+        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF121927)), shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Conexão 2.4 GHz / USB", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
@@ -238,7 +257,7 @@ private fun X11Dashboard(
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
+        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF121927)), shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Diagnóstico", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
@@ -254,6 +273,7 @@ private fun X11Dashboard(
         val dpiValues = remember { mutableStateListOf("800", "1600", "2400", "3200", "5000", "22000") }
         var angleSnap by remember { mutableStateOf(false) }
         var rippleControl by remember { mutableStateOf(false) }
+        var lightingMode by remember { mutableIntStateOf(1) }
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
