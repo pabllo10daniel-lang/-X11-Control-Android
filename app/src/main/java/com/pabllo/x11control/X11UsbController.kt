@@ -92,7 +92,6 @@ object X11UsbController {
                 "O USB foi reconhecido, mas o protocolo do X11 não respondeu na interface testada.",
                 describeInterfaces(device) + "\n\n" +
                     describeHidDescriptors(connection, device) + "\n\n" +
-                    describeInterface2Transport(connection, device) + "\n\n" +
                     attempts.joinToString("\n")
             )
         } finally {
