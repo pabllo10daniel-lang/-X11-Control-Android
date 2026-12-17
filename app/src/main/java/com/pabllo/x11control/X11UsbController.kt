@@ -144,6 +144,22 @@ object X11UsbController {
                     val valid = version.getOrNull(1)?.toInt()?.and(0xFF) == 0x08 &&
                         version.getOrNull(2)?.toInt()?.and(0xFF) == 0x55
                     output.appendLine("Identificação X11 válida: $valid")
+                    if (valid) {
+                        // Somente leitura: buscar os três blocos básicos de configuração.
+                        for ((reportId, label, flag) in listOf(
+                            Triple(0x06, "Polling", 1),
+                            Triple(0x05, "Iluminação/debounce", 1),
+                            Triple(0x04, "DPI", 1)
+                        )) {
+                            val data = readFeature(connection, item, reportId, flag)
+                            if (data != null) {
+                                output.appendLine("$label (0x%02X): ".format(reportId) +
+                                    data.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) })
+                            } else {
+                                output.appendLine("$label (0x%02X): falhou — $lastTransportDiagnostic".format(reportId))
+                            }
+                        }
+                    }
                 } else {
                     output.appendLine("Relatório 0x0B não respondeu: $lastTransportDiagnostic")
                 }
