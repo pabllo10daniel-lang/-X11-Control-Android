@@ -101,6 +101,63 @@ object X11UsbController {
     }
 
 
+    // Diagnóstico opt-in: desconecta temporariamente apenas o driver da interface HID genérica 2.
+    // releaseInterface() permite que o Android reconecte o driver do kernel.
+    fun advancedInterface2Diagnostic(manager: UsbManager, device: UsbDevice): UsbInspectionResult {
+        val connection = manager.openDevice(device)
+            ?: return UsbInspectionResult("Não foi possível abrir o dispositivo USB.", "Confira a permissão USB.")
+        try {
+            val item = (0 until device.interfaceCount)
+                .map { device.getInterface(it) }
+                .firstOrNull { it.id == 2 && it.interfaceClass == UsbConstants.USB_CLASS_HID }
+                ?: return UsbInspectionResult("Interface 2 não encontrada.", describeInterfaces(device))
+
+            val output = StringBuilder()
+            output.appendLine("Diagnóstico avançado da interface 2")
+            output.appendLine("Apenas a interface HID genérica 2 será reivindicada temporariamente.")
+            output.appendLine("Nenhum relatório de configuração DPI/RGB será enviado.")
+
+            val claimed = connection.claimInterface(item, true)
+            output.appendLine("claimInterface(2, force=true): $claimed")
+            if (!claimed) {
+                output.appendLine("O Android não conseguiu reivindicar a interface mesmo com force=true.")
+                return UsbInspectionResult("A interface 2 continua inacessível.", output.toString())
+            }
+
+            try {
+                val descriptor = ByteArray(230)
+                val descriptorBytes = connection.controlTransfer(
+                    0x81, 0x06, 0x2200, item.id, descriptor, descriptor.size, 1500
+                )
+                output.appendLine("GET_DESCRIPTOR Report após claim: $descriptorBytes / 230 bytes")
+                if (descriptorBytes > 0) {
+                    output.appendLine("Descritor: " + descriptor.copyOf(descriptorBytes).joinToString(" ") {
+                        "%02X".format(it.toInt() and 0xFF)
+                    })
+                }
+
+                val version = readFeature(connection, item, 0x0B, 0)
+                if (version != null) {
+                    output.appendLine("Relatório 0x0B: " + version.joinToString(" ") {
+                        "%02X".format(it.toInt() and 0xFF)
+                    })
+                    val valid = version.getOrNull(1)?.toInt()?.and(0xFF) == 0x08 &&
+                        version.getOrNull(2)?.toInt()?.and(0xFF) == 0x01
+                    output.appendLine("Identificação X11 válida: $valid")
+                } else {
+                    output.appendLine("Relatório 0x0B não respondeu: $lastTransportDiagnostic")
+                }
+            } finally {
+                val released = connection.releaseInterface(item)
+                output.appendLine("releaseInterface(2): $released")
+                output.appendLine("O Android foi solicitado a reconectar o driver USB.")
+            }
+            return UsbInspectionResult("Diagnóstico avançado concluído.", output.toString())
+        } finally {
+            connection.close()
+        }
+    }
+
     fun setPollingRate(manager: UsbManager, device: UsbDevice, hz: Int): UsbInspectionResult {
         val report = try {
             X11Protocol.pollingReport(hz)
