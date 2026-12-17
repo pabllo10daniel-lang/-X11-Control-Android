@@ -352,96 +352,194 @@ class MainActivity : ComponentActivity() {
 
 @androidx.compose.runtime.Composable
 private fun X11Splash() {
-    val transition = rememberInfiniteTransition(label = "crt-splash")
-    val scale = transition.animateFloat(
-        initialValue = 0.94f, targetValue = 1.07f,
-        animationSpec = infiniteRepeatable(tween(720, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "logo-scale"
+    val transition = rememberInfiniteTransition(label = "x11-glitch")
+    val phase = transition.animateFloat(
+        0f, 1f,
+        animationSpec = infiniteRepeatable(tween(420, easing = LinearEasing), RepeatMode.Restart),
+        label = "glitch-phase"
     ).value
-    val shake = transition.animateFloat(
-        initialValue = -2.2f, targetValue = 2.2f,
-        animationSpec = infiniteRepeatable(keyframes {
-            durationMillis = 170
-            -2.2f at 0
-            1.8f at 35
-            -1.2f at 75
-            2.2f at 110
-            0f at 170
-        }, RepeatMode.Restart),
-        label = "logo-shake"
+    val pulse = transition.animateFloat(
+        0.94f, 1.10f,
+        animationSpec = infiniteRepeatable(
+            keyframes {
+                durationMillis = 680
+                0.94f at 0
+                1.10f at 180
+                1.02f at 310
+                1.07f at 420
+                0.98f at 540
+                1.04f at 680
+            }, RepeatMode.Restart
+        ),
+        label = "logo-pulse"
     ).value
-    val flicker = transition.animateFloat(
-        initialValue = 0.72f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(115, easing = LinearEasing), RepeatMode.Reverse),
-        label = "crt-flicker"
+    val flicker = when {
+        phase < 0.08f -> 0.30f
+        phase in 0.31f..0.39f -> 0.52f
+        phase in 0.72f..0.77f -> 0.42f
+        else -> 0.96f
+    }
+    val glitchX = when {
+        phase < 0.08f -> 13f
+        phase in 0.31f..0.39f -> -17f
+        phase in 0.72f..0.77f -> 9f
+        else -> ((phase * 100f).toInt() % 5 - 2).toFloat()
+    }
+    val loading = transition.animateFloat(
+        0f, 1f,
+        animationSpec = infiniteRepeatable(tween(2800, easing = LinearEasing), RepeatMode.Restart),
+        label = "loading-progress"
     ).value
+
     Box(
         modifier = Modifier.fillMaxSize().background(
-            Brush.linearGradient(listOf(Color(0xFF080708), Color(0xFF241014), Color(0xFF0B090A)))
+            Brush.verticalGradient(listOf(Color(0xFF050505), Color(0xFF171719), Color(0xFF080808)))
         ),
         contentAlignment = Alignment.Center
     ) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x55FF424B)).align(Alignment.Center))
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val lineGap = 5.dp.toPx()
+            var y = 0f
+            var row = 0
+            while (y < size.height) {
+                drawLine(
+                    Color.White.copy(alpha = if (row % 4 == 0) 0.075f else 0.025f),
+                    androidx.compose.ui.geometry.Offset(0f, y),
+                    androidx.compose.ui.geometry.Offset(size.width, y),
+                    1.dp.toPx()
+                )
+                y += lineGap
+                row++
+            }
+            // Poeira, riscos e pequenos blocos de estática no fundo.
+            for (i in 0 until 190) {
+                val x = ((i * 97) % size.width.toInt().coerceAtLeast(1)).toFloat()
+                val sy = ((i * 173) % size.height.toInt().coerceAtLeast(1)).toFloat()
+                val alpha = if (i % 7 == 0) 0.20f else 0.07f
+                drawRect(
+                    color = if (i % 9 == 0) Color(0xFFFF4652).copy(alpha = alpha) else Color.White.copy(alpha = alpha),
+                    topLeft = androidx.compose.ui.geometry.Offset(x, sy),
+                    size = androidx.compose.ui.geometry.Size(if (i % 6 == 0) 8.dp.toPx() else 2.dp.toPx(), 1.dp.toPx())
+                )
+            }
+            // Faixas horizontais de interferência que atravessam a tela.
+            val bands = listOf(0.17f, 0.29f, 0.67f, 0.82f)
+            bands.forEachIndexed { i, fraction ->
+                val offset = if (i % 2 == 0) phase * 48.dp.toPx() else -phase * 35.dp.toPx()
+                val top = size.height * fraction + offset
+                drawRect(
+                    color = Color.White.copy(alpha = 0.10f),
+                    topLeft = androidx.compose.ui.geometry.Offset(0f, top),
+                    size = androidx.compose.ui.geometry.Size(size.width * (0.22f + i * 0.09f), 2.dp.toPx())
+                )
+                drawRect(
+                    color = Color(0xFFFF3445).copy(alpha = 0.22f),
+                    topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.58f, top + 3.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(size.width * 0.34f, 2.dp.toPx())
+                )
+            }
+        }
+
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                translationX = shake
-                rotationZ = shake * 0.18f
-                alpha = flicker
-            }
+            verticalArrangement = Arrangement.spacedBy(9.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp)
         ) {
-            Text(
-                "X11",
-                color = Color(0xFFFF4652),
-                fontSize = 76.sp,
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Cursive,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
-                letterSpacing = (-5).sp,
-                style = MaterialTheme.typography.displayLarge.copy(
-                    shadow = androidx.compose.ui.graphics.Shadow(
-                        color = Color(0xFFFF2638), blurRadius = 24f
-                    )
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    "X11",
+                    color = Color(0xFFBFC0C2).copy(alpha = 0.32f),
+                    fontSize = 112.sp,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                    letterSpacing = (-9).sp,
+                    modifier = Modifier.graphicsLayer {
+                        translationX = -glitchX * 1.7f
+                        translationY = 2f
+                        rotationZ = -2.5f
+                    }
                 )
-            )
+                Text(
+                    "X11",
+                    color = Color(0xFFFF4652).copy(alpha = 0.48f),
+                    fontSize = 112.sp,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                    letterSpacing = (-9).sp,
+                    modifier = Modifier.graphicsLayer {
+                        translationX = glitchX * 1.8f
+                        translationY = -3f
+                        alpha = if (phase < 0.08f || phase in 0.31f..0.39f) 0.9f else 0.34f
+                    }
+                )
+                Text(
+                    "X11",
+                    color = Color(0xFFF2F0EF).copy(alpha = flicker),
+                    fontSize = 112.sp,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                    letterSpacing = (-9).sp,
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        shadow = androidx.compose.ui.graphics.Shadow(Color(0x99FF2638), blurRadius = 25f)
+                    ),
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = pulse
+                        scaleY = pulse
+                        translationX = glitchX
+                        rotationZ = if (phase < 0.08f || phase in 0.31f..0.39f) 1.8f else 0f
+                        alpha = flicker
+                    }
+                )
+            }
             Text(
                 "ARAÚJO",
-                color = Color.White,
-                fontSize = 43.sp,
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Cursive,
+                color = Color(0xFFE5E3E3),
+                fontSize = 38.sp,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
+                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                 letterSpacing = 1.sp,
                 style = MaterialTheme.typography.headlineLarge.copy(
-                    shadow = androidx.compose.ui.graphics.Shadow(
-                        color = Color(0xFFFF3545), blurRadius = 18f
-                    )
-                )
+                    shadow = androidx.compose.ui.graphics.Shadow(Color(0xAAFF3545), blurRadius = 15f)
+                ),
+                modifier = Modifier.graphicsLayer { translationX = -glitchX * 0.35f; alpha = flicker }
             )
             Text(
                 "MOUSE CONTROL",
-                color = Color(0xFFFF858B),
-                fontSize = 12.sp,
+                color = Color(0xFFB8B6B6),
+                fontSize = 10.sp,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 letterSpacing = 5.sp
             )
-        }
-        // Linhas de varredura lembram a interferência de uma TV antiga.
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val spacing = 7.dp.toPx()
-            var y = 0f
-            var index = 0
-            while (y < size.height) {
-                drawLine(
-                    color = Color.White.copy(alpha = if (index % 3 == 0) 0.055f else 0.022f),
-                    start = androidx.compose.ui.geometry.Offset(0f, y),
-                    end = androidx.compose.ui.geometry.Offset(size.width, y),
-                    strokeWidth = 1.dp.toPx()
+            Spacer(Modifier.height(36.dp))
+            Text(
+                "CARREGANDO...",
+                color = Color(0xFFE4E1E1),
+                fontSize = 13.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                letterSpacing = 4.sp
+            )
+            Box(
+                Modifier.fillMaxWidth(0.76f).height(8.dp)
+                    .background(Color(0xFF292729), RoundedCornerShape(2.dp))
+            ) {
+                Box(
+                    Modifier.fillMaxWidth(loading).height(8.dp)
+                        .background(
+                            Brush.horizontalGradient(listOf(Color(0xFF8D202B), Color(0xFFFF4652), Color(0xFFE7E4E4))),
+                            RoundedCornerShape(2.dp)
+                        )
                 )
-                y += spacing
-                index++
             }
+            Text(
+                "X11 ARAÚJO  •  CONTROLE TOTAL",
+                color = Color(0xFF8E8B8D),
+                fontSize = 9.sp,
+                letterSpacing = 2.sp
+            )
         }
     }
 }
