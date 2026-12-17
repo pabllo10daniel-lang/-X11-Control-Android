@@ -144,30 +144,25 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            var showSplash by androidx.compose.runtime.remember { mutableStateOf(true) }
             MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Color(0xFFE5484D), secondary = Color(0xFFFF8585), background = Color(0xFF100D10), surface = Color(0xFF1B1518), onSurface = Color(0xFFF7ECEC))) {
                 Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF100D10)) {
-                    if (showSplash) {
-                        X11Splash(onFinished = { showSplash = false })
-                    } else {
-                        X11Dashboard(
-                            status = status,
-                            details = details,
-                            busy = busy,
-                            batteryPercent = batteryPercent,
-                            batteryCharging = batteryCharging,
-                            hzTestActive = hzTestActive,
-                            detectedHz = detectedHz,
-                            hzSamples = hzSamples,
-                            onToggleHzTest = { resetHzTest(!hzTestActive) },
-                            onScan = ::scanForReceiver,
-                            onAdvancedDiagnostic = ::runAdvancedDiagnostic,
-                            onApplyPolling = ::applyPolling,
-                            onApplyDpi = ::applyDpiStages,
-                            onApplyLighting = ::applyLighting,
-                            onApplyButtonMapping = ::applyButtonMapping
-                        )
-                    }
+                    X11Dashboard(
+                        status = status,
+                        details = details,
+                        busy = busy,
+                        batteryPercent = batteryPercent,
+                        batteryCharging = batteryCharging,
+                        hzTestActive = hzTestActive,
+                        detectedHz = detectedHz,
+                        hzSamples = hzSamples,
+                        onToggleHzTest = { resetHzTest(!hzTestActive) },
+                        onScan = ::scanForReceiver,
+                        onAdvancedDiagnostic = ::runAdvancedDiagnostic,
+                        onApplyPolling = ::applyPolling,
+                        onApplyDpi = ::applyDpiStages,
+                        onApplyLighting = ::applyLighting,
+                        onApplyButtonMapping = ::applyButtonMapping
+                    )
                 }
             }
         }
