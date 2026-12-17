@@ -152,6 +152,7 @@ class MainActivity : ComponentActivity() {
                         batteryLastFrame = batteryLastFrame, batteryInterfaceId = batteryInterfaceId,
                         hzTestActive = hzTestActive, detectedHz = detectedHz, hzSamples = hzSamples,
                         onToggleHzTest = { resetHzTest(!hzTestActive) },
+                        onReadBattery = ::readBatteryOnce,
                         onScan = ::scanForReceiver, onAdvancedDiagnostic = ::runAdvancedDiagnostic,
                         onApplyPolling = ::applyPolling, onApplyDpi = ::applyDpiStages,
                         onApplyLighting = ::applyLighting, onApplyButtonMapping = ::applyButtonMapping
@@ -265,6 +266,42 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun readBatteryOnce() {
+        val device = usbManager.deviceList.values.firstOrNull {
+            it.vendorId == X11UsbController.VID && it.productId == X11UsbController.PID_RECEIVER
+        }
+        if (device == null) {
+            status = "Conecte o receptor 2.4 GHz do X11 para ler a bateria."
+            return
+        }
+        if (!usbManager.hasPermission(device)) {
+            status = "Autorize o acesso USB e tente novamente."
+            scanForReceiver()
+            return
+        }
+        if (busy) return
+        busy = true
+        status = "Tentando ler a bateria sem forçar a interface USB..."
+        Thread {
+            val result = try {
+                X11UsbController.readBatteryEvent(usbManager, device)
+            } catch (error: Exception) {
+                BatteryReadResult("Falha na leitura segura da bateria.", error.message ?: error.javaClass.simpleName)
+            }
+            runOnUiThread {
+                status = result.status
+                details = result.details
+                if (result.percent != null) {
+                    batteryPercent = result.percent
+                    batteryCharging = result.charging
+                }
+                if (result.interfaceId >= 0) batteryInterfaceId = result.interfaceId
+                batteryLastFrame = result.rawFrame.ifEmpty { result.details }
+                busy = false
+            }
+        }.apply { name = "X11-Battery-SafeProbe"; isDaemon = true; start() }
+    }
+
     private fun inspectDevice(device: UsbDevice) {
         if (busy) return
         busy = true
@@ -308,6 +345,7 @@ private fun X11Dashboard(
     detectedHz: Int,
     hzSamples: Int,
     onToggleHzTest: () -> Unit,
+    onReadBattery: () -> Unit,
     onScan: () -> Unit,
     onAdvancedDiagnostic: () -> Unit,
     onApplyPolling: (Int) -> Unit,
@@ -405,6 +443,7 @@ private fun X11Dashboard(
                     Text(if (batteryInterfaceId >= 0) "Interface USB de leitura: $batteryInterfaceId" else "Interface USB: ainda não identificada", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.bodySmall)
                     Text("A bateria só é exibida quando chega um pacote válido; ausência de sinal não será convertida em 100%.", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.bodySmall)
                     Text("MONITORAMENTO DE ENERGIA", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                    Button(onClick = onReadBattery, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Lendo..." else "Ler bateria com segurança") }
                     Text(if (batteryPercent >= 0) "DADO RECEBIDO" else "SEM DADO", color = if (batteryPercent >= 0) Color(0xFFFF666B) else Color(0xFFFFC078), style = MaterialTheme.typography.labelSmall)
                 }
             }
