@@ -8,8 +8,6 @@ import android.hardware.usb.UsbManager
 
 data class UsbInspectionResult(val status: String, val details: String)
 
-data class BatteryReadResult(val status: String, val details: String, val percent: Int? = null, val charging: Boolean = false, val interfaceId: Int = -1, val rawFrame: String = "")
-
 // 0.1.3: probe all HID interfaces without detaching Android's mouse driver.
 object X11UsbController {
     const val VID = 0x1D57
@@ -103,68 +101,6 @@ object X11UsbController {
     }
 
 
-    // Captura opt-in do evento espontâneo de bateria. Reivindica a interface HID 2
-    // somente durante a janela de escuta e libera-a imediatamente ao terminar.
-    fun advancedBatteryCapture(manager: UsbManager, device: UsbDevice, timeoutMs: Int = 2600): BatteryReadResult {
-        if (device.vendorId != VID || device.productId != PID_RECEIVER) {
-            return BatteryReadResult("Captura indisponível.", "Conecte o receptor 2.4 GHz 1D57:FA60.")
-        }
-        val connection = manager.openDevice(device)
-            ?: return BatteryReadResult("Não foi possível abrir o receptor.", "Confira a permissão USB.")
-        try {
-            val item = (0 until device.interfaceCount)
-                .map { device.getInterface(it) }
-                .firstOrNull { it.id == 2 && it.interfaceClass == UsbConstants.USB_CLASS_HID }
-                ?: return BatteryReadResult("Interface HID 2 não encontrada.", describeInterfaces(device))
-            val eventEndpoint = (0 until item.endpointCount)
-                .map { item.getEndpoint(it) }
-                .firstOrNull {
-                    it.direction == UsbConstants.USB_DIR_IN &&
-                        it.type == UsbConstants.USB_ENDPOINT_XFER_INT
-                }
-                ?: return BatteryReadResult("Endpoint de eventos não encontrado.", "A interface HID 2 não expõe interrupt-IN.", interfaceId = item.id)
-
-            if (!connection.claimInterface(item, true)) {
-                return BatteryReadResult(
-                    "A interface HID 2 não pôde ser reservada.",
-                    "O Android recusou claimInterface(force=true). Nenhum pacote foi capturado.",
-                    interfaceId = item.id
-                )
-            }
-            try {
-                val buffer = ByteArray(maxOf(8, eventEndpoint.maxPacketSize))
-                val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs
-                var lastFrame = ""
-                while (android.os.SystemClock.elapsedRealtime() < deadline) {
-                    val remaining = (deadline - android.os.SystemClock.elapsedRealtime()).toInt().coerceAtLeast(1)
-                    val count = connection.bulkTransfer(eventEndpoint, buffer, buffer.size, minOf(400, remaining))
-                    if (count <= 0) continue
-                    val frame = buffer.copyOf(count)
-                    lastFrame = frame.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
-                    val battery = X11Protocol.parseBatteryEvent(frame)
-                    if (battery != null) {
-                        return BatteryReadResult(
-                            "Bateria do Attack Shark X11 recebida!",
-                            "Evento espontâneo válido capturado na interface ${item.id}. O driver USB foi liberado ao concluir.",
-                            battery.first, battery.second, item.id, lastFrame
-                        )
-                    }
-                }
-                return BatteryReadResult(
-                    "Nenhum evento de bateria recebido em 2,6 segundos.",
-                    if (lastFrame.isEmpty()) "A interface foi reservada, mas nenhum pacote interrupt-IN chegou durante a captura."
-                    else "Último pacote recebido: $lastFrame. Ele não correspondeu ao formato de bateria esperado.",
-                    interfaceId = item.id,
-                    rawFrame = lastFrame
-                )
-            } finally {
-                connection.releaseInterface(item)
-            }
-        } finally {
-            connection.close()
-        }
-    }
-
     fun setPollingRate(manager: UsbManager, device: UsbDevice, hz: Int): UsbInspectionResult {
         val report = try {
             X11Protocol.pollingReport(hz)
@@ -224,115 +160,6 @@ object X11UsbController {
             return UsbInspectionResult("Configuração de iluminação inválida.", error.message ?: "Confira os valores.")
         }
         return applyAndVerify(manager, device, report)
-    }
-
-    /**
-     * One-shot battery probe for the 2.4 GHz receiver.
-     * First try HID GET_REPORT(Input, report ID 0x03) over endpoint zero:
-     * this does not claim the mouse interface or detach Android's HID driver.
-     * Only if that safe request yields no valid battery report do we try
-     * claimInterface(force=false); never force-detach the Android driver.
-     */
-    fun readBatteryEvent(manager: UsbManager, device: UsbDevice, timeoutMs: Int = 2600): BatteryReadResult {
-        if (device.vendorId != VID || device.productId != PID_RECEIVER) {
-            return BatteryReadResult("Leitura de bateria indisponível.", "A bateria é recebida pelo evento do receptor 2.4 GHz.")
-        }
-        val connection = manager.openDevice(device)
-            ?: return BatteryReadResult("Não foi possível abrir o receptor.", "Confira a permissão USB.")
-        val item = (0 until device.interfaceCount).map { device.getInterface(it) }
-            .firstOrNull { it.id == 2 && it.interfaceClass == UsbConstants.USB_CLASS_HID }
-            ?: run { connection.close(); return BatteryReadResult("Interface HID de eventos não encontrada.", describeInterfaces(device)) }
-
-        try {
-            val input = (0 until item.endpointCount).map { item.getEndpoint(it) }
-                .firstOrNull { it.direction == UsbConstants.USB_DIR_IN && it.type == UsbConstants.USB_ENDPOINT_XFER_INT }
-            val reportBuffer = ByteArray(maxOf(8, input?.maxPacketSize ?: 8))
-            // Read the HID report descriptor without claiming the interface.
-            // This tells us whether Input report ID 0x03 is actually declared.
-            val descriptorBuffer = ByteArray(512)
-            val descriptorCount = connection.controlTransfer(
-                0x81, 0x06, 0x2200, item.id, descriptorBuffer, descriptorBuffer.size, 1200
-            )
-            val descriptor = if (descriptorCount > 0) descriptorBuffer.copyOf(descriptorCount) else byteArrayOf()
-            val declaresReport03 = descriptor.indices.any { index ->
-                index + 1 < descriptor.size &&
-                    (descriptor[index].toInt() and 0xFF) == 0x85 &&
-                    (descriptor[index + 1].toInt() and 0xFF) == 0x03
-            }
-            val descriptorInfo = "GET_DESCRIPTOR Report retornou $descriptorCount bytes; Input Report ID 0x03 declarado: $declaresReport03."
-
-            // HID class GET_REPORT: Input (0x01), report ID 0x03, interface 2.
-            // EP0 does not take ownership of the interrupt-IN stream used by Android.
-            val controlCount = connection.controlTransfer(
-                0xA1, 0x01, 0x0103, item.id, reportBuffer, reportBuffer.size, 1200
-            )
-            var lastFrame = ""
-            if (controlCount > 0) {
-                val frame = reportBuffer.copyOf(controlCount)
-                lastFrame = frame.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
-                val battery = X11Protocol.parseBatteryEvent(frame)
-                if (battery != null) {
-                    return BatteryReadResult(
-                        "Bateria recebida do Attack Shark X11.",
-                        "GET_REPORT(Input, ID 0x03) respondeu pelo endpoint de controle, sem reservar a interface de eventos.",
-                        battery.first, battery.second, item.id, lastFrame
-                    )
-                }
-            }
-
-            if (!connection.claimInterface(item, false)) {
-                val controlInfo = if (controlCount > 0) {
-                    "GET_REPORT(Input, ID 0x03) respondeu $controlCount bytes ($lastFrame), mas o pacote não correspondeu ao formato de bateria esperado."
-                } else {
-                    "$descriptorInfo GET_REPORT(Input, ID 0x03) no endpoint de controle retornou $controlCount."
-                }
-                return BatteryReadResult(
-                    "Interface HID de eventos encontrada; leitura de bateria ainda bloqueada.",
-                    "Interface USB ${item.id} identificada. $controlInfo O Android mantém o controle exclusivo do fluxo interrupt-IN; não forcei a desconexão do driver.",
-                    interfaceId = item.id,
-                    rawFrame = lastFrame
-                )
-            }
-
-            try {
-                if (input == null) {
-                    return BatteryReadResult(
-                        "Interface HID encontrada, mas sem endpoint interrupt-IN.",
-                        "Interface USB ${item.id} identificada; não há endpoint de entrada de eventos.",
-                        interfaceId = item.id,
-                        rawFrame = lastFrame
-                    )
-                }
-                val packet = ByteArray(maxOf(8, input.maxPacketSize))
-                val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs
-                while (android.os.SystemClock.elapsedRealtime() < deadline) {
-                    val remaining = (deadline - android.os.SystemClock.elapsedRealtime()).toInt().coerceAtLeast(1)
-                    val count = connection.bulkTransfer(input, packet, packet.size, minOf(500, remaining))
-                    if (count <= 0) continue
-                    val frame = packet.copyOf(count)
-                    lastFrame = frame.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
-                    val battery = X11Protocol.parseBatteryEvent(frame)
-                    if (battery != null) {
-                        return BatteryReadResult(
-                            "Bateria recebida do Attack Shark X11.",
-                            "Heartbeat 0x40 válido recebido pela dongle 2.4 GHz.",
-                            battery.first, battery.second, item.id, lastFrame
-                        )
-                    }
-                }
-                return BatteryReadResult(
-                    "Nenhum heartbeat de bateria recebido.",
-                    if (lastFrame.isEmpty()) "Interface USB ${item.id} acessível, mas não enviou evento durante a janela de leitura. GET_REPORT retornou $controlCount."
-                    else "Interface USB ${item.id} acessível. Último pacote: $lastFrame. Não correspondeu ao evento de bateria esperado.",
-                    interfaceId = item.id,
-                    rawFrame = lastFrame
-                )
-            } finally {
-                connection.releaseInterface(item)
-            }
-        } finally {
-            connection.close()
-        }
     }
 
     private fun applyAndVerify(manager: UsbManager, device: UsbDevice, report: ByteArray): UsbInspectionResult {
@@ -564,68 +391,6 @@ object X11UsbController {
                     }
                 )
             }
-        }
-    }
-
-    private fun describeInterface2Transport(
-        connection: UsbDeviceConnection,
-        device: UsbDevice
-    ): String = buildString {
-        appendLine("Teste isolado da interface 2 (HID genérica; somente leitura)")
-        val item = (0 until device.interfaceCount)
-            .map { device.getInterface(it) }
-            .firstOrNull { it.id == 2 && it.interfaceClass == UsbConstants.USB_CLASS_HID }
-        if (item == null) {
-            appendLine("Interface 2 HID não encontrada.")
-            return@buildString
-        }
-
-        val claimed = connection.claimInterface(item, false)
-        appendLine("claimInterface(2, force=false): $claimed")
-        if (!claimed) {
-            appendLine("A interface 2 não pôde ser reivindicada sem desanexar o driver.")
-            return@buildString
-        }
-
-        try {
-            val request = byteArrayOf(0xA0.toByte(), 0xA0.toByte(), 8, 0, 0, 0, 0, 0)
-            val sent = connection.controlTransfer(
-                0x21, 0x09, 0x03A0, item.id, request, request.size, 1200
-            )
-            appendLine("SET_FEATURE 0xA0 na interface 2 após claim: $sent / 8 bytes")
-
-            val response = ByteArray(8)
-            val received = connection.controlTransfer(
-                0xA1, 0x01, 0x03A0, item.id, response, response.size, 1200
-            )
-            appendLine("GET_FEATURE 0xA0 na interface 2 após claim: $received / 8 bytes")
-            if (received > 0) {
-                appendLine("Resposta: " + response.copyOf(received).joinToString(" ") {
-                    "%02X".format(it.toInt() and 0xFF)
-                })
-            }
-
-            val input = (0 until item.endpointCount)
-                .map { item.getEndpoint(it) }
-                .firstOrNull {
-                    it.direction == UsbConstants.USB_DIR_IN &&
-                        it.type == UsbConstants.USB_ENDPOINT_XFER_INT
-                }
-            if (input != null) {
-                val packet = ByteArray(input.maxPacketSize)
-                val count = connection.bulkTransfer(input, packet, packet.size, 350)
-                appendLine("Leitura interrupt-IN endpoint ${input.address}: $count bytes")
-                if (count > 0) {
-                    appendLine("Pacote IN: " + packet.copyOf(count).joinToString(" ") {
-                        "%02X".format(it.toInt() and 0xFF)
-                    })
-                }
-            } else {
-                appendLine("Nenhum endpoint interrupt-IN encontrado na interface 2.")
-            }
-        } finally {
-            connection.releaseInterface(item)
-            appendLine("Interface 2 liberada.")
         }
     }
 
