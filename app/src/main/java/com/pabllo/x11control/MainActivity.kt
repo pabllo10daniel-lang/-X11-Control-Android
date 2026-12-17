@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
                         batteryPercent = batteryPercent, batteryCharging = batteryCharging,
                         batteryLastFrame = batteryLastFrame, batteryInterfaceId = batteryInterfaceId,
                         onReadBattery = ::readBatteryOnce,
-                        onScan = ::scanForReceiver, onAdvancedDiagnostic = ::runAdvancedDiagnostic,
+                        onScan = ::scanForReceiver, onCaptureBattery = ::captureBatteryAdvanced,
                         onApplyPolling = ::applyPolling, onApplyDpi = ::applyDpiStages,
                         onApplyLighting = ::applyLighting, onApplyButtonMapping = ::applyButtonMapping
                     )
@@ -190,8 +190,40 @@ class MainActivity : ComponentActivity() {
         }.apply { name = "X11-Usb-Command"; isDaemon = true; start() }
     }
 
-    private fun runAdvancedDiagnostic() {
-        withAuthorizedX11 { device -> X11UsbController.advancedInterface2Diagnostic(usbManager, device) }
+    private fun captureBatteryAdvanced() {
+        val device = usbManager.deviceList.values.firstOrNull {
+            it.vendorId == X11UsbController.VID && it.productId == X11UsbController.PID_RECEIVER
+        }
+        if (device == null) {
+            status = "Conecte o receptor 2.4 GHz do X11 para capturar a bateria."
+            return
+        }
+        if (!usbManager.hasPermission(device)) {
+            status = "Autorize o acesso USB e tente novamente."
+            scanForReceiver()
+            return
+        }
+        if (busy) return
+        busy = true
+        status = "Capturando evento de bateria por até 2,6 segundos. O cursor pode pausar temporariamente..."
+        Thread {
+            val result = try {
+                X11UsbController.advancedBatteryCapture(usbManager, device)
+            } catch (error: Exception) {
+                BatteryReadResult("Falha na captura avançada da bateria.", error.message ?: error.javaClass.simpleName)
+            }
+            runOnUiThread {
+                status = result.status
+                details = result.details
+                if (result.percent != null) {
+                    batteryPercent = result.percent
+                    batteryCharging = result.charging
+                }
+                if (result.interfaceId >= 0) batteryInterfaceId = result.interfaceId
+                batteryLastFrame = result.rawFrame.ifEmpty { result.details }
+                busy = false
+            }
+        }.apply { name = "X11-Battery-EventCapture"; isDaemon = true; start() }
     }
 
     private fun applyPolling(hz: Int) {
@@ -297,7 +329,7 @@ private fun X11Dashboard(
     batteryInterfaceId: Int,
     onReadBattery: () -> Unit,
     onScan: () -> Unit,
-    onAdvancedDiagnostic: () -> Unit,
+    onCaptureBattery: () -> Unit,
     onApplyPolling: (Int) -> Unit,
     onApplyDpi: (List<Int>, Int, Boolean, Boolean) -> Unit,
     onApplyLighting: (Int, List<Int>, Int, Int, Int) -> Unit,
@@ -399,6 +431,14 @@ private fun X11Dashboard(
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(
+                    "Se a leitura segura não receber o evento, esta captura reserva temporariamente a interface HID 2 e pode pausar o cursor por alguns segundos.",
+                    color = Color(0xFFFFC078),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Button(onClick = onCaptureBattery, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (busy) "Capturando evento..." else "Capturar bateria (pode pausar o cursor)")
+                }
+                Text(
                     "Diagnóstico: $batteryLastFrame · ${if (batteryInterfaceId >= 0) "interface $batteryInterfaceId" else "interface não identificada"}",
                     color = Color(0xFF8F969F),
                     style = MaterialTheme.typography.labelSmall
@@ -424,10 +464,7 @@ private fun X11Dashboard(
                 Spacer(Modifier.height(8.dp))
                 Text(details, style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))
-                Text("Captura avançada de bateria: escuta por 2,6 segundos o evento espontâneo da dongle 2.4 GHz. Para acessar o fluxo, o Android pode pausar o cursor temporariamente enquanto a interface HID 2 é reservada.", style = MaterialTheme.typography.bodySmall)
-                Button(onClick = onAdvancedDiagnostic, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                    Text("Testar captura de bateria (pode pausar o cursor)")
-                }
+
             }
         }
 
