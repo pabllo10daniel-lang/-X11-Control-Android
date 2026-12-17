@@ -180,8 +180,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun applyLighting(mode: Int) {
-        withAuthorizedX11 { device -> X11UsbController.setLighting(usbManager, device, mode = mode, debounce = 4) }
+    private fun applyLighting(mode: Int, rgb: List<Int>, speed: Int, brightness: Int, debounce: Int) {
+        withAuthorizedX11 { device ->
+            X11UsbController.setLighting(usbManager, device, mode, rgb[0], rgb[1], rgb[2], debounce, speed, brightness)
+        }
     }
 
     private fun inspectDevice(device: UsbDevice) {
@@ -215,7 +217,7 @@ private fun X11Dashboard(
     onAdvancedDiagnostic: () -> Unit,
     onApplyPolling: (Int) -> Unit,
     onApplyDpi: (List<Int>, Boolean, Boolean) -> Unit,
-    onApplyLighting: (Int) -> Unit
+    onApplyLighting: (Int, List<Int>, Int, Int, Int) -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -295,9 +297,13 @@ private fun X11Dashboard(
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Iluminação", style = MaterialTheme.typography.titleMedium)
-                Button(onClick = { onApplyLighting(0) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Desligada") }
-                Button(onClick = { onApplyLighting(1) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Cor fixa verde") }
-                Button(onClick = { onApplyLighting(2) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Respiração verde") }
+                Button(onClick = { onApplyLighting(0, listOf(0,255,0), 6, 8, 4) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Desligada") }
+                Button(onClick = { onApplyLighting(1, listOf(0,255,0), 6, 8, 4) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Cor fixa verde") }
+                Button(onClick = { onApplyLighting(2, listOf(0,255,0), 6, 8, 4) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Respiração verde") }
+                Button(onClick = { onApplyLighting(3, listOf(0,255,255), 6, 8, 4) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Neon ciano") }
+                Button(onClick = { onApplyLighting(4, listOf(255,0,180), 6, 8, 4) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Ciclo de cores") }
+                Button(onClick = { onApplyLighting(5, listOf(0,255,0), 6, 8, 4) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("DPI fixo") }
+                Button(onClick = { onApplyLighting(6, listOf(0,255,0), 6, 8, 4) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("DPI respirando") }
             }
         }
         Text(
