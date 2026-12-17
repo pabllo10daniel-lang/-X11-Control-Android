@@ -43,8 +43,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
+import android.os.SystemClock
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Box
@@ -414,8 +420,49 @@ private fun X11Dashboard(
     onApplyButtonMapping: (List<String>) -> Unit
 ) {
     val glow = rememberInfiniteTransition(label = "x11-glow").animateFloat(0.25f, 0.8f, infiniteRepeatable(tween(1500), RepeatMode.Reverse), label = "glow").value
+    val cursorTrail = remember { mutableStateListOf<Pair<Offset, Long>>() }
+    var trailFrame by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            trailFrame = SystemClock.uptimeMillis()
+            cursorTrail.removeAll { trailFrame - it.second > 900L }
+            delay(32)
+        }
+    }
     Column(
-        modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF28171B), Color(0xFF100D10), Color(0xFF100D10)))).verticalScroll(rememberScrollState()).padding(20.dp),
+        modifier = Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF090D16), Color(0xFF10121B), Color(0xFF090B12))))
+            .drawBehind {
+                val grid = Color(0xFF26334A).copy(alpha = 0.18f)
+                val step = 34.dp.toPx()
+                var x = 0f
+                while (x < size.width) { drawLine(grid, Offset(x, 0f), Offset(x, size.height), 0.6.dp.toPx()); x += step }
+                var y = 0f
+                while (y < size.height) { drawLine(grid, Offset(0f, y), Offset(size.width, y), 0.6.dp.toPx()); y += step }
+                if (cursorTrail.size > 1) {
+                    for (i in 1 until cursorTrail.size) {
+                        val a = cursorTrail[i - 1]
+                        val b = cursorTrail[i]
+                        val age = (trailFrame - b.second).coerceAtLeast(0L)
+                        val alpha = (1f - age / 900f).coerceIn(0f, 1f)
+                        drawLine(Color(0xFFFF334F).copy(alpha = alpha * 0.18f), a.first, b.first, 10.dp.toPx())
+                        drawLine(Color(0xFFFF405B).copy(alpha = alpha * 0.8f), a.first, b.first, 2.dp.toPx())
+                        drawCircle(Color(0xFFFF6A7B).copy(alpha = alpha), 2.5.dp.toPx(), b.first)
+                    }
+                }
+            }
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        event.changes.filter { it.type == PointerType.Mouse }.forEach { change ->
+                            cursorTrail.add(change.position to SystemClock.uptimeMillis())
+                            if (cursorTrail.size > 32) cursorTrail.removeAt(0)
+                        }
+                    }
+                }
+            }
+            .verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -590,7 +637,11 @@ private fun X11Dashboard(
                     (1..6).forEach { stage ->
                         FilterChip(
                             selected = activeDpiStage == stage,
-                            onClick = { activeDpiStage = stage },
+                            onClick = {
+                                activeDpiStage = stage
+                                val parsedStages = dpiValues.map { it.toIntOrNull() }
+                                if (parsedStages.all { it != null }) onApplyDpi(parsedStages.filterNotNull(), stage, angleSnap, rippleControl)
+                            },
                             enabled = !busy,
                             label = { Text("${stage}") }
                         )
