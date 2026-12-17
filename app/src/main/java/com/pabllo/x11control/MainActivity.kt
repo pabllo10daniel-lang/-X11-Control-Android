@@ -447,7 +447,7 @@ private fun X11Dashboard(
                         Text("ENERGIA DO DISPOSITIVO", color = Color(0xFFE34B52), style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
                         Text("Bateria X11", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     }
-                    Text(if (batteryPercent >= 0 && batteryCharging) "⚡ CARREGANDO" else if (batteryPercent >= 0) "● SINAL RECEBIDO" else "○ SEM SINAL", color = if (batteryPercent >= 0) Color(0xFFFF666B) else Color(0xFFFFC078), style = MaterialTheme.typography.labelSmall)
+                    Text(if (batteryPercent >= 0 && batteryCharging) "⚡ CARREGANDO" else if (batteryPercent >= 0) "● SINAL RECEBIDO" else "○ SEM SINAL", color = if (batteryPercent >= 0) Color(0xFFE34B52) else Color(0xFFFFC078), style = MaterialTheme.typography.labelSmall)
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(112.dp)) {
@@ -485,7 +485,7 @@ private fun X11Dashboard(
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF63383E)))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("PACOTE BRUTO: $batteryLastFrame", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.bodySmall)
+                    Text("PACOTE BRUTO: $batteryLastFrame", color = Color(0xFFADB3BD), style = MaterialTheme.typography.bodySmall)
                     Text(if (batteryInterfaceId >= 0) "Interface USB de leitura: $batteryInterfaceId" else "Interface USB: ainda não identificada", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.bodySmall)
                     Text("A bateria só é exibida quando chega um pacote válido; ausência de sinal não será convertida em 100%.", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.bodySmall)
                     Text("MONITORAMENTO DE ENERGIA", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
@@ -496,11 +496,11 @@ private fun X11Dashboard(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1417)),
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF24272D)),
             shape = RoundedCornerShape(26.dp)
         ) {
             Column(
-                modifier = Modifier.background(Brush.linearGradient(listOf(Color(0xFF321A1F), Color(0xFF191316), Color(0xFF241519)))).padding(18.dp),
+                modifier = Modifier.background(Color(0xFF24272D)).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -516,7 +516,7 @@ private fun X11Dashboard(
                             progress = { (detectedHz.coerceIn(0, 1000) / 1000f) },
                             modifier = Modifier.fillMaxSize(),
                             color = Color(0xFFFF656B),
-                            trackColor = Color(0xFF553037),
+                            trackColor = Color(0xFF3A3E46),
                             strokeWidth = 9.dp
                         )
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -549,7 +549,7 @@ private fun X11Dashboard(
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
+        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF24272D)), shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Diagnóstico", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
