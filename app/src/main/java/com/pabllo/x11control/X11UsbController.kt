@@ -8,6 +8,8 @@ import android.hardware.usb.UsbManager
 
 data class UsbInspectionResult(val status: String, val details: String)
 
+data class BatteryReadResult(val status: String, val details: String, val percent: Int? = null, val charging: Boolean = false, val interfaceId: Int = -1, val rawFrame: String = "")
+
 // 0.1.3: probe all HID interfaces without detaching Android's mouse driver.
 object X11UsbController {
     const val VID = 0x1D57
@@ -233,6 +235,64 @@ object X11UsbController {
             return UsbInspectionResult("Configuração de iluminação inválida.", error.message ?: "Confira os valores.")
         }
         return applyAndVerify(manager, device, report)
+    }
+
+    /**
+     * One-shot battery probe. It deliberately uses claimInterface(force=false):
+     * if Android already owns the HID interface, we stop rather than detach its driver.
+     * Only a valid X11 0x03/0x40 heartbeat is accepted as battery data.
+     */
+    fun readBatteryEvent(manager: UsbManager, device: UsbDevice, timeoutMs: Int = 2600): BatteryReadResult {
+        if (device.vendorId != VID || device.productId != PID_RECEIVER) {
+            return BatteryReadResult("Leitura de bateria indisponível.", "A bateria é recebida pelo evento do receptor 2.4 GHz.")
+        }
+        val connection = manager.openDevice(device)
+            ?: return BatteryReadResult("Não foi possível abrir o receptor.", "Confira a permissão USB.")
+        val item = (0 until device.interfaceCount).map { device.getInterface(it) }
+            .firstOrNull { it.id == 2 && it.interfaceClass == UsbConstants.USB_CLASS_HID }
+            ?: run { connection.close(); return BatteryReadResult("Interface de eventos não encontrada.", describeInterfaces(device)) }
+        try {
+            if (!connection.claimInterface(item, false)) {
+                return BatteryReadResult(
+                    "Leitura segura não disponível neste momento.",
+                    "O Android está usando a interface de eventos. Não forcei a desconexão do driver para preservar o mouse."
+                )
+            }
+            try {
+                val input = (0 until item.endpointCount).map { item.getEndpoint(it) }
+                    .firstOrNull { it.direction == UsbConstants.USB_DIR_IN && it.type == UsbConstants.USB_ENDPOINT_XFER_INT }
+                    ?: return BatteryReadResult("Endpoint de eventos não encontrado.", "A interface 2 não expõe interrupt-IN.")
+                val packet = ByteArray(maxOf(8, input.maxPacketSize))
+                val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs
+                var lastFrame = ""
+                while (android.os.SystemClock.elapsedRealtime() < deadline) {
+                    val remaining = (deadline - android.os.SystemClock.elapsedRealtime()).toInt().coerceAtLeast(1)
+                    val count = connection.bulkTransfer(input, packet, packet.size, minOf(500, remaining))
+                    if (count <= 0) continue
+                    val frame = packet.copyOf(count)
+                    lastFrame = frame.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
+                    val battery = X11Protocol.parseBatteryEvent(frame)
+                    if (battery != null) {
+                        return BatteryReadResult(
+                            "Bateria recebida do Attack Shark X11.",
+                            "Heartbeat 0x40 válido recebido sem forçar a desconexão do driver USB.",
+                            battery.first, battery.second, item.id, lastFrame
+                        )
+                    }
+                }
+                return BatteryReadResult(
+                    "Nenhum heartbeat de bateria recebido.",
+                    if (lastFrame.isEmpty()) "O receptor não enviou um evento válido durante a janela de leitura. Mova o mouse e tente novamente."
+                    else "Último pacote recebido: $lastFrame. Ele não era um evento de bateria 0x40.",
+                    interfaceId = item.id,
+                    rawFrame = lastFrame
+                )
+            } finally {
+                connection.releaseInterface(item)
+            }
+        } finally {
+            connection.close()
+        }
     }
 
     private fun applyAndVerify(manager: UsbManager, device: UsbDevice, report: ByteArray): UsbInspectionResult {
