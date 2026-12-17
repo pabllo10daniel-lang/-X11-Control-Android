@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.hardware.usb.UsbConstants
+import android.view.MotionEvent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -60,6 +61,11 @@ class MainActivity : ComponentActivity() {
     private var busy by mutableStateOf(false)
     private var batteryPercent by mutableIntStateOf(-1)
     private var batteryCharging by mutableStateOf(false)
+    private var hzTestActive by mutableStateOf(false)
+    private var detectedHz by mutableIntStateOf(0)
+    private var hzSamples by mutableIntStateOf(0)
+    private val hzTimestamps = java.util.ArrayDeque<Long>()
+    private var lastHzUiUpdate = 0L
     @Volatile private var stopBatteryRead = false
     private var batteryThread: Thread? = null
 
@@ -85,6 +91,37 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (hzTestActive && event.action == MotionEvent.ACTION_HOVER_MOVE &&
+            (event.source and android.view.InputDevice.SOURCE_MOUSE) == android.view.InputDevice.SOURCE_MOUSE) {
+            val timestamp = if (Build.VERSION.SDK_INT >= 29) event.eventTimeNanos else event.eventTime * 1_000_000L
+            synchronized(hzTimestamps) {
+                hzTimestamps.addLast(timestamp)
+                while (hzTimestamps.isNotEmpty() && timestamp - hzTimestamps.peekFirst() > 1_000_000_000L) {
+                    hzTimestamps.removeFirst()
+                }
+                hzSamples = hzTimestamps.size
+                if (hzTimestamps.size >= 2) {
+                    val elapsed = hzTimestamps.peekLast() - hzTimestamps.peekFirst()
+                    if (elapsed > 0) detectedHz = (((hzTimestamps.size - 1) * 1_000_000_000L) / elapsed).toInt()
+                }
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - lastHzUiUpdate >= 120L) lastHzUiUpdate = now
+            }
+        }
+        return super.dispatchGenericMotionEvent(event)
+    }
+
+    private fun resetHzTest(active: Boolean) {
+        synchronized(hzTimestamps) {
+            hzTimestamps.clear()
+            detectedHz = 0
+            hzSamples = 0
+            lastHzUiUpdate = 0L
+        }
+        hzTestActive = active
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val filter = IntentFilter(permissionAction)
@@ -104,6 +141,10 @@ class MainActivity : ComponentActivity() {
                         busy = busy,
                         batteryPercent = batteryPercent,
                         batteryCharging = batteryCharging,
+                        hzTestActive = hzTestActive,
+                        detectedHz = detectedHz,
+                        hzSamples = hzSamples,
+                        onToggleHzTest = { resetHzTest(!hzTestActive) },
                         onScan = ::scanForReceiver,
                         onAdvancedDiagnostic = ::runAdvancedDiagnostic,
                         onApplyPolling = ::applyPolling,
@@ -275,6 +316,10 @@ private fun X11Dashboard(
     busy: Boolean,
     batteryPercent: Int,
     batteryCharging: Boolean,
+    hzTestActive: Boolean,
+    detectedHz: Int,
+    hzSamples: Int,
+    onToggleHzTest: () -> Unit,
     onScan: () -> Unit,
     onAdvancedDiagnostic: () -> Unit,
     onApplyPolling: (Int) -> Unit,
@@ -352,6 +397,49 @@ private fun X11Dashboard(
                     Text("MONITORAMENTO DE ENERGIA", color = Color(0xFF9CB3C8), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                     Text(if (batteryPercent >= 0) "SINAL RECEBIDO" else "SEM LEITURA", color = Color(0xFF72F5D0), style = MaterialTheme.typography.labelSmall)
                 }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF0D1726)),
+            shape = RoundedCornerShape(26.dp)
+        ) {
+            Column(
+                modifier = Modifier.background(Brush.linearGradient(listOf(Color(0xFF142D42), Color(0xFF10172A), Color(0xFF17122D)))).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Text("DESEMPENHO DO SENSOR", color = Color(0xFF72F5D0), style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
+                        Text("Leitor de polling rate", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    }
+                    Text(if (hzTestActive) "● AO VIVO" else "○ PAUSADO", color = if (hzTestActive) Color(0xFF72F5D0) else Color(0xFF9CB3C8), style = MaterialTheme.typography.labelSmall)
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            progress = { (detectedHz.coerceIn(0, 1000) / 1000f) },
+                            modifier = Modifier.fillMaxSize(),
+                            color = Color(0xFF55F2C0),
+                            trackColor = Color(0xFF26384D),
+                            strokeWidth = 9.dp
+                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(if (hzTestActive && detectedHz > 0) "$detectedHz" else "---", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Black)
+                            Text("Hz", color = Color(0xFF9CB3C8), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                        }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(if (!hzTestActive) "Teste em espera" else if (detectedHz > 0) "Sinal de movimento detectado" else "Movimente o mouse", color = Color(0xFF72F5D0), style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        Text("Amostras recebidas: $hzSamples", color = Color(0xFF9CB3C8), style = MaterialTheme.typography.bodySmall)
+                        Text("Leitura dos eventos de mouse entregues pelo Android.", color = Color(0xFF9CB3C8), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Button(onClick = onToggleHzTest, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (hzTestActive) "Parar teste" else "Iniciar teste de Hz")
+                }
+                Text("A leitura pode variar conforme o Android, o receptor e o modo DeX; não representa uma medição USB laboratorial.", color = Color(0xFF8299AD), style = MaterialTheme.typography.labelSmall)
             }
         }
 
