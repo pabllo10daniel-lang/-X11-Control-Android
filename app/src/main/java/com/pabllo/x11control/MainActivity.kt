@@ -84,6 +84,7 @@ class MainActivity : ComponentActivity() {
                         details = details,
                         busy = busy,
                         onScan = ::scanForReceiver,
+                        onAdvancedDiagnostic = ::runAdvancedDiagnostic,
                         onApplyPolling = ::applyPolling,
                         onApplyDpi = ::applyDpiStages,
                         onApplyLighting = ::applyLighting
@@ -159,6 +160,10 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
+    private fun runAdvancedDiagnostic() {
+        withAuthorizedX11 { device -> X11UsbController.advancedInterface2Diagnostic(usbManager, device) }
+    }
+
     private fun applyPolling(hz: Int) {
         withAuthorizedX11 { device -> X11UsbController.setPollingRate(usbManager, device, hz) }
     }
@@ -207,6 +212,7 @@ private fun X11Dashboard(
     details: String,
     busy: Boolean,
     onScan: () -> Unit,
+    onAdvancedDiagnostic: () -> Unit,
     onApplyPolling: (Int) -> Unit,
     onApplyDpi: (List<Int>, Boolean, Boolean) -> Unit,
     onApplyLighting: (Int) -> Unit
@@ -235,6 +241,11 @@ private fun X11Dashboard(
                 Text("Diagnóstico", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 Text(details, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(12.dp))
+                Text("Teste avançado: desconecta por instantes somente a interface HID genérica 2 para tentar acessar o protocolo. O cursor pode pausar brevemente; o Android recebe a solicitação para reconectar o driver ao terminar.", style = MaterialTheme.typography.bodySmall)
+                Button(onClick = onAdvancedDiagnostic, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Text("Executar diagnóstico avançado da interface 2")
+                }
             }
         }
 
