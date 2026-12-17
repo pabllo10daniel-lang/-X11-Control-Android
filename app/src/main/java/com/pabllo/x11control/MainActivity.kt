@@ -147,14 +147,9 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            var showSplash by remember { mutableStateOf(true) }
-            LaunchedEffect(Unit) {
-                delay(3000)
-                showSplash = false
-            }
             MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Color(0xFFE5484D), secondary = Color(0xFFFF8585), background = Color(0xFF100D10), surface = Color(0xFF1B1518), onSurface = Color(0xFFF7ECEC))) {
                 Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF100D10)) {
-                    if (showSplash) X11Splash() else X11Dashboard(
+                    X11Dashboard(
                         status = status, details = details, busy = busy,
                         batteryPercent = batteryPercent, batteryCharging = batteryCharging,
                         batteryLastFrame = batteryLastFrame, batteryInterfaceId = batteryInterfaceId,
@@ -347,35 +342,6 @@ class MainActivity : ComponentActivity() {
         } catch (_: IllegalArgumentException) {
         }
         super.onDestroy()
-    }
-}
-
-@androidx.compose.runtime.Composable
-private fun X11Splash() {
-    val transition = rememberInfiniteTransition(label = "splash-logo")
-    val pulse = transition.animateFloat(0.985f, 1.015f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "logo-pulse").value
-    val glitch = transition.animateFloat(-1.5f, 1.5f, infiniteRepeatable(tween(240, easing = LinearEasing), RepeatMode.Reverse), label = "logo-glitch").value
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF08090B), Color(0xFF171216), Color(0xFF08090B)))), contentAlignment = Alignment.Center) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val gap = 7.dp.toPx()
-            var y = 0f
-            while (y < size.height) {
-                drawLine(Color.White.copy(alpha = 0.025f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 1.dp.toPx())
-                y += gap
-            }
-            drawLine(Color(0xFFB83240).copy(alpha = 0.42f), androidx.compose.ui.geometry.Offset(size.width * 0.14f, size.height * 0.68f), androidx.compose.ui.geometry.Offset(size.width * 0.86f, size.height * 0.32f), 2.dp.toPx())
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy((-7).dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-            Box(contentAlignment = Alignment.Center) {
-                Text("X11", fontSize = 104.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, letterSpacing = (-8).sp, color = Color(0xFFB83240).copy(alpha = 0.72f), modifier = Modifier.graphicsLayer { translationX = -glitch - 3f; translationY = 4f; rotationZ = -5f; scaleX = pulse; scaleY = pulse })
-                Text("X11", fontSize = 104.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, letterSpacing = (-8).sp, color = Color(0xFFF4F0F0), style = MaterialTheme.typography.displayLarge.copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0xCCB83240), blurRadius = 24f)), modifier = Modifier.graphicsLayer { translationX = glitch; rotationZ = -5f; scaleX = pulse; scaleY = pulse })
-            }
-            Text("ARAÚJO", fontSize = 34.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, letterSpacing = 2.sp, color = Color(0xFFE6E0E1), style = MaterialTheme.typography.headlineLarge.copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0xCCB83240), blurRadius = 18f)), modifier = Modifier.graphicsLayer { rotationZ = -2f })
-            Spacer(Modifier.height(12.dp))
-            Text("MOUSE CONTROL", color = Color(0xFFB9AEB0), fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, letterSpacing = 4.sp)
-            Spacer(Modifier.height(26.dp))
-            Box(Modifier.width(54.dp).height(3.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFB83240), Color.Transparent))))
-        }
     }
 }
 
@@ -616,7 +582,17 @@ private fun X11Dashboard(
                         }
                         Slider(
                             value = (value.toIntOrNull() ?: 800).coerceIn(50, 22000).toFloat(),
-                            onValueChange = { dpiValues[index] = it.toInt().coerceIn(50, 22000).toString() },
+                            onValueChange = {
+                                val rawDpi = it.toInt().coerceIn(50, 22000)
+                                // O protocolo do X11 aceita passos de 50 DPI até 10.000
+                                // e de 100 DPI acima disso; arredondar evita comandos inválidos.
+                                val snappedDpi = if (rawDpi <= 10000) {
+                                    ((rawDpi + 25) / 50) * 50
+                                } else {
+                                    ((rawDpi + 50) / 100) * 100
+                                }
+                                dpiValues[index] = snappedDpi.coerceIn(50, 22000).toString()
+                            },
                             valueRange = 50f..22000f,
                             enabled = !busy,
                             steps = 0
