@@ -33,23 +33,18 @@ object X11UsbController {
             }
 
             val attempts = mutableListOf<String>()
-            for (usbInterface in candidates.sortedBy { if (it.id == 2) 0 else 1 }) {
-                if (!connection.claimInterface(usbInterface, false)) {
-                    attempts += "Interface ${usbInterface.id}: não foi possível reservar."
+            for (usbInterface in candidates.filter { it.id == 2 }) {
+                // Feature reports usam endpoint de controle 0 (EP0). Não reservar
+                // a interface HID: o Android pode estar usando-a para o cursor.
+                // Control transfers em EP0 não exigem claimInterface().
+                // Identificação passiva pela resposta do relatório 0x0B.
+                val version = readFeature(connection, usbInterface, 0x0B, 0)
+                if (version == null ||
+                    version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
+                    version.getOrNull(2)?.toInt()?.and(0xFF) != 0x01) {
+                    attempts += "Interface ${usbInterface.id}: GET_FEATURE 0x0B não respondeu ou versão inválida."
                     continue
                 }
-
-                try {
-                    // Identificação passiva pela resposta do relatório 0x0B.
-                    // Não consumir o endpoint interrupt-IN: ele também transporta
-                    // eventos do receptor e pode interromper o mouse no Android.
-                    val version = readFeature(connection, usbInterface, 0x0B, 0)
-                    if (version == null ||
-                        version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
-                        version.getOrNull(2)?.toInt()?.and(0xFF) != 0x01) {
-                        attempts += "Interface ${usbInterface.id}: relatório de versão 0x0B não validado."
-                        continue
-                    }
 
                     val polling = readFeature(connection, usbInterface, 0x06, 1)
                     val lighting = readFeature(connection, usbInterface, 0x05, 1)
@@ -86,10 +81,7 @@ object X11UsbController {
                         appendLine()
                         append("Leitura feita sem enviar comandos de alteração.")
                     }
-                    return UsbInspectionResult("X11 identificado e leitura de configurações concluída.", report)
-                } finally {
-                    connection.releaseInterface(usbInterface)
-                }
+                return UsbInspectionResult("X11 identificado e leitura de configurações concluída.", report)
             }
 
             return UsbInspectionResult(
@@ -165,15 +157,13 @@ object X11UsbController {
                 .filter { it.interfaceClass == UsbConstants.USB_CLASS_HID }
                 .sortedBy { if (it.id == 2) 0 else 1 }
 
-            for (usbInterface in interfaces) {
-                if (!connection.claimInterface(usbInterface, false)) continue
-                try {
-                    // Não ler interrupt-IN durante a configuração: preservar o
-                    // fluxo de entrada que mantém o mouse funcional no Android.
-                    val version = readFeature(connection, usbInterface, 0x0B, 0)
-                    if (version == null ||
-                        version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
-                        version.getOrNull(2)?.toInt()?.and(0xFF) != 0x01) continue
+            for (usbInterface in interfaces.filter { it.id == 2 }) {
+                // Usar somente EP0 para Feature Reports; não tomar posse da interface
+                // HID que o Android usa para manter o mouse operacional.
+                val version = readFeature(connection, usbInterface, 0x0B, 0)
+                if (version == null ||
+                    version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
+                    version.getOrNull(2)?.toInt()?.and(0xFF) != 0x01) continue
 
                     val reportId = report[0].toInt() and 0xFF
                     if (!setFeature(connection, usbInterface, reportId, report)) {
@@ -194,13 +184,10 @@ object X11UsbController {
                         0x06 -> "polling rate"
                         else -> "configuração"
                     }
-                    return if (matches) {
-                        UsbInspectionResult("Configuração aplicada e confirmada por leitura.", "$name foi relido do X11 e corresponde ao valor enviado.")
-                    } else {
-                        UsbInspectionResult("O comando foi enviado, mas a leitura não correspondeu.", "A alteração não foi confirmada. O aplicativo não repetiu o comando.")
-                    }
-                } finally {
-                    connection.releaseInterface(usbInterface)
+                return if (matches) {
+                    UsbInspectionResult("Configuração aplicada e confirmada por leitura.", "$name foi relido do X11 e corresponde ao valor enviado.")
+                } else {
+                    UsbInspectionResult("O comando foi enviado, mas a leitura não correspondeu.", "A alteração não foi confirmada. O aplicativo não repetiu o comando.")
                 }
             }
             return UsbInspectionResult("O dispositivo não foi identificado como Attack Shark X11.", "A gravação foi bloqueada porque o model ID 0x55 não foi confirmado.")
@@ -226,12 +213,23 @@ object X11UsbController {
             0,
             0
         )
-        if (!setFeature(connection, usbInterface, REPORT_READ_REQUEST, request)) return null
-        Thread.sleep(500)
-
-        val handshake = getFeature(connection, usbInterface, REPORT_READ_REQUEST, 8) ?: return null
-        if ((handshake.getOrNull(1)?.toInt()?.and(0xFF)) != 0x01) return null
-        return getFeature(connection, usbInterface, reportId, totalSize)
+        // No receptor 2.4 GHz o handshake pode demorar. Repetir a consulta
+        // sem ler o endpoint interrupt-IN, que carrega os movimentos do mouse.
+        repeat(5) {
+            if (!setFeature(connection, usbInterface, REPORT_READ_REQUEST, request)) {
+                Thread.sleep(200)
+                return@repeat
+            }
+            Thread.sleep(500)
+            val handshake = getFeature(connection, usbInterface, REPORT_READ_REQUEST, 8)
+            if ((handshake?.getOrNull(1)?.toInt()?.and(0xFF)) == 0x01) {
+                val data = getFeature(connection, usbInterface, reportId, totalSize)
+                if (data != null &&
+                    (data.getOrNull(1)?.toInt()?.and(0xFF) == totalSize)) return data
+            }
+            Thread.sleep(200)
+        }
+        return null
     }
 
     private fun setFeature(
