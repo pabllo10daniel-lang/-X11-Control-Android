@@ -44,7 +44,6 @@ object X11UsbController {
                 // Identificação passiva pela resposta do relatório 0x0B.
                 val version = readFeature(connection, usbInterface, 0x0B, 0)
                 if (version == null ||
-                    version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
                     version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08) {
                     attempts += "Interface ${usbInterface.id}: relatório 0x0B não validou. $lastTransportDiagnostic"
                     continue
@@ -141,8 +140,7 @@ object X11UsbController {
                     output.appendLine("Relatório 0x0B: " + version.joinToString(" ") {
                         "%02X".format(it.toInt() and 0xFF)
                     })
-                    val valid = version.getOrNull(1)?.toInt()?.and(0xFF) == 0x08 &&
-                        version.getOrNull(1)?.toInt()?.and(0xFF) == 0x08
+                    val valid = version.getOrNull(1)?.toInt()?.and(0xFF) == 0x08
                     output.appendLine("Relatório de versão válido (0x0B); modelo X11 deve ser confirmado pelo evento de entrada 03 55: $valid")
                     if (valid) {
                         // Somente leitura: buscar os três blocos básicos de configuração.
@@ -377,21 +375,22 @@ object X11UsbController {
         reportId: Int,
         report: ByteArray
     ): Boolean {
-        if (report.isEmpty() || (report[0].toInt() and 0xFF) != reportId) return false
-        // HIDAPI/Linux hidraw recebe o report ID no byte 0. Para relatórios
-        // numerados (ID != 0), usbhid envia o buffer completo no data stage.
-        // Portanto não remover report[0]: o tamanho transferido inclui o ID.
-        val transferred = connection.controlTransfer(
-            0x21,
-            0x09,
-            0x0300 or reportId,
-            usbInterface.id,
-            report,
-            report.size,
-            1200
-        )
-        lastSetTransfer = transferred
-        return transferred == report.size
+                if (report.isEmpty() || (report[0].toInt() and 0xFF) != reportId) return false
+                // HIDAPI/Linux hidraw receives the report ID in byte 0. For numbered
+                // reports the raw USB control-transfer data stage must not duplicate it:
+                // the report ID is already encoded in wValue's low byte.
+                val payload = report.copyOfRange(1, report.size)
+                val transferred = connection.controlTransfer(
+                    0x21,
+                    0x09,
+                    0x0300 or reportId,
+                    usbInterface.id,
+                    payload,
+                    payload.size,
+                    1200
+                )
+                lastSetTransfer = transferred
+                return transferred == payload.size
     }
 
     private fun getFeature(
@@ -400,22 +399,21 @@ object X11UsbController {
         reportId: Int,
         totalSize: Int
     ): ByteArray? {
-        // Para report IDs numerados, a resposta USB também inclui o ID no
-        // primeiro byte (mesmo comprimento total usado pelo HIDAPI/hidraw).
-        val report = ByteArray(totalSize)
-        val transferred = connection.controlTransfer(
-            0xA1,
-            0x01,
-            0x0300 or reportId,
-            usbInterface.id,
-            report,
-            report.size,
-            1200
-        )
-        lastGetTransfer = transferred
-        if (transferred != report.size) return null
-        if ((report[0].toInt() and 0xFF) != reportId) return null
-        return report
+                // Raw USB GET_REPORT returns only the data stage; report ID is in wValue.
+                // Reconstruct the report-ID-prefixed buffer expected by the X11 protocol.
+                val payload = ByteArray(totalSize - 1)
+                val transferred = connection.controlTransfer(
+                    0xA1,
+                    0x01,
+                    0x0300 or reportId,
+                    usbInterface.id,
+                    payload,
+                    payload.size,
+                    1200
+                )
+                lastGetTransfer = transferred
+                if (transferred != payload.size) return null
+                return byteArrayOf(reportId.toByte()) + payload
     }
 
     private fun describeHidDescriptors(
@@ -503,17 +501,17 @@ object X11UsbController {
         }
 
         try {
-            val request = byteArrayOf(0xA0.toByte(), 0xA0.toByte(), 8, 0, 0, 0, 0, 0)
+            val request = byteArrayOf(0xA0.toByte(), 8, 0, 0, 0, 0, 0)
             val sent = connection.controlTransfer(
                 0x21, 0x09, 0x03A0, item.id, request, request.size, 1200
             )
-            appendLine("SET_FEATURE 0xA0 na interface 2 após claim: $sent / 8 bytes")
+            appendLine("SET_FEATURE 0xA0 na interface 2 após claim: $sent / 7 bytes de dados (ID no wValue)")
 
-            val response = ByteArray(8)
+            val response = ByteArray(7)
             val received = connection.controlTransfer(
                 0xA1, 0x01, 0x03A0, item.id, response, response.size, 1200
             )
-            appendLine("GET_FEATURE 0xA0 na interface 2 após claim: $received / 8 bytes")
+            appendLine("GET_FEATURE 0xA0 na interface 2 após claim: $received / 7 bytes de dados (ID reconstruído)")
             if (received > 0) {
                 appendLine("Resposta: " + response.copyOf(received).joinToString(" ") {
                     "%02X".format(it.toInt() and 0xFF)
