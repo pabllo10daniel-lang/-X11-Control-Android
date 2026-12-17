@@ -144,7 +144,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             var showSplash by androidx.compose.runtime.remember { mutableStateOf(true) }
             LaunchedEffect(Unit) {
-                delay(900)
+                delay(3000)
                 showSplash = false
             }
             MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Color(0xFF55E6B5), secondary = Color(0xFF8B7CFF), background = Color(0xFF080B12), surface = Color(0xFF121927), onSurface = Color(0xFFEAF0FA))) {
@@ -329,6 +329,20 @@ class MainActivity : ComponentActivity() {
 
 @androidx.compose.runtime.Composable
 private fun X11Splash() {
+    val logoScale = androidx.compose.runtime.remember { Animatable(0.08f) }
+    val logoAlpha = androidx.compose.runtime.remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.launch {
+            logoScale.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 1900, easing = FastOutSlowInEasing)
+            )
+        }
+        logoAlpha.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing)
+        )
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -338,6 +352,11 @@ private fun X11Splash() {
         Box(
             modifier = Modifier
                 .size(320.dp, 150.dp)
+                .graphicsLayer {
+                    scaleX = logoScale.value
+                    scaleY = logoScale.value
+                    alpha = logoAlpha.value
+                }
                 .background(
                     Brush.radialGradient(listOf(Color(0xFF1C665E).copy(alpha = 0.42f), Color.Transparent)),
                     RoundedCornerShape(40.dp)
