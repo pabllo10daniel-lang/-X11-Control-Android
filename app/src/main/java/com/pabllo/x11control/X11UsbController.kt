@@ -127,6 +127,46 @@ object X11UsbController {
             }
 
             try {
+                // Battery telemetry is pushed asynchronously by the receiver on the
+                // interrupt-IN event collection; it is not obtained with GET_REPORT.
+                // This explicit diagnostic temporarily reserves interface 2 because
+                // Android's HID driver normally owns its interrupt-IN stream.
+                val eventEndpoint = (0 until item.endpointCount)
+                    .map { item.getEndpoint(it) }
+                    .firstOrNull {
+                        it.direction == UsbConstants.USB_DIR_IN &&
+                            it.type == UsbConstants.USB_ENDPOINT_XFER_INT
+                    }
+                if (eventEndpoint != null) {
+                    val eventBuffer = ByteArray(maxOf(8, eventEndpoint.maxPacketSize))
+                    val deadline = android.os.SystemClock.elapsedRealtime() + 2600
+                    var lastEvent = ""
+                    while (android.os.SystemClock.elapsedRealtime() < deadline) {
+                        val remaining = (deadline - android.os.SystemClock.elapsedRealtime()).toInt().coerceAtLeast(1)
+                        val count = connection.bulkTransfer(
+                            eventEndpoint, eventBuffer, eventBuffer.size, minOf(400, remaining)
+                        )
+                        if (count <= 0) continue
+                        val frame = eventBuffer.copyOf(count)
+                        lastEvent = frame.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
+                        val battery = X11Protocol.parseBatteryEvent(frame)
+                        if (battery != null) {
+                            output.appendLine("Evento de bateria recebido: $lastEvent")
+                            output.appendLine("Carga: ${battery.first}% · ${if (battery.second) "carregando" else "sem carregamento"}")
+                            return UsbInspectionResult(
+                                "Bateria do Attack Shark X11 recebida!",
+                                output.toString()
+                            )
+                        }
+                    }
+                    output.appendLine(
+                        if (lastEvent.isEmpty()) "Nenhum evento interrupt-IN recebido durante 2,6 segundos."
+                        else "Último evento interrupt-IN: $lastEvent (não era um pacote de bateria válido)."
+                    )
+                } else {
+                    output.appendLine("Interface 2 não expõe endpoint interrupt-IN.")
+                }
+
                 val descriptor = ByteArray(230)
                 val descriptorBytes = connection.controlTransfer(
                     0x81, 0x06, 0x2200, item.id, descriptor, descriptor.size, 1500
