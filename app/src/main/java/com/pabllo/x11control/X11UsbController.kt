@@ -14,6 +14,9 @@ object X11UsbController {
     const val PID_WIRED = 0xFA55
 
     private const val REPORT_READ_REQUEST = 0xA0
+    @Volatile private var lastSetTransfer = Int.MIN_VALUE
+    @Volatile private var lastGetTransfer = Int.MIN_VALUE
+    @Volatile private var lastTransportDiagnostic = "Nenhuma transferência executada."
     private val reportSizes = mapOf(0x04 to 56, 0x05 to 15, 0x06 to 9, 0x0B to 8, 0xA0 to 8)
 
     fun inspect(manager: UsbManager, device: UsbDevice): UsbInspectionResult {
@@ -42,7 +45,7 @@ object X11UsbController {
                 if (version == null ||
                     version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
                     version.getOrNull(2)?.toInt()?.and(0xFF) != 0x01) {
-                    attempts += "Interface ${usbInterface.id}: GET_FEATURE 0x0B não respondeu ou versão inválida."
+                    attempts += "Interface ${usbInterface.id}: relatório 0x0B não validou. $lastTransportDiagnostic"
                     continue
                 }
 
@@ -190,7 +193,7 @@ object X11UsbController {
                     UsbInspectionResult("O comando foi enviado, mas a leitura não correspondeu.", "A alteração não foi confirmada. O aplicativo não repetiu o comando.")
                 }
             }
-            return UsbInspectionResult("O dispositivo não foi identificado como Attack Shark X11.", "A gravação foi bloqueada porque o model ID 0x55 não foi confirmado.")
+            return UsbInspectionResult("O dispositivo não foi identificado como Attack Shark X11.", "A gravação foi bloqueada porque o model ID 0x55 não foi confirmado.\n\nDiagnóstico USB: $lastTransportDiagnostic")
         } finally {
             connection.close()
         }
@@ -217,15 +220,20 @@ object X11UsbController {
         // sem ler o endpoint interrupt-IN, que carrega os movimentos do mouse.
         repeat(5) {
             if (!setFeature(connection, usbInterface, REPORT_READ_REQUEST, request)) {
+                lastTransportDiagnostic = "SET_FEATURE 0xA0: controlTransfer retornou " + lastSetTransfer + "; esperado " + (request.size - 1) + " bytes (interface " + usbInterface.id + ")."
                 Thread.sleep(200)
                 return@repeat
             }
             Thread.sleep(500)
             val handshake = getFeature(connection, usbInterface, REPORT_READ_REQUEST, 8)
-            if ((handshake?.getOrNull(1)?.toInt()?.and(0xFF)) == 0x01) {
+            if (handshake == null) {
+                lastTransportDiagnostic = "GET_FEATURE 0xA0: controlTransfer retornou " + lastGetTransfer + "; esperado 7 bytes (interface " + usbInterface.id + ")."
+            } else if ((handshake.getOrNull(1)?.toInt()?.and(0xFF)) == 0x01) {
                 val data = getFeature(connection, usbInterface, reportId, totalSize)
-                if (data != null &&
-                    (data.getOrNull(1)?.toInt()?.and(0xFF) == totalSize)) return data
+                if (data != null && data.getOrNull(1)?.toInt()?.and(0xFF) == totalSize) return data
+                lastTransportDiagnostic = "GET_FEATURE 0x" + "%02X".format(reportId) + ": controlTransfer retornou " + lastGetTransfer + "; esperado " + (totalSize - 1) + " bytes."
+            } else {
+                lastTransportDiagnostic = "Handshake 0xA0 respondeu " + handshake.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) } + "; byte 1 deveria ser 01."
             }
             Thread.sleep(200)
         }
@@ -249,6 +257,7 @@ object X11UsbController {
             payload.size,
             1200
         )
+        lastSetTransfer = transferred
         return transferred == payload.size
     }
 
@@ -268,6 +277,7 @@ object X11UsbController {
             payload.size,
             1200
         )
+        lastGetTransfer = transferred
         if (transferred != payload.size) return null
         return byteArrayOf(reportId.toByte()) + payload
     }
