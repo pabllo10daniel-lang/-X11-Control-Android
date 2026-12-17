@@ -21,8 +21,8 @@ android {
         applicationId = "com.pabllo.x11control"
         minSdk = 26
         targetSdk = 35
-        versionCode = 30
-        versionName = "0.2.20" // Battery descriptor diagnostic build
+        versionCode = 31
+        versionName = "0.2.21" // Battery event listener build
     }
 
     signingConfigs {
