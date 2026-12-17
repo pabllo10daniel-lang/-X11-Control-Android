@@ -8,6 +8,7 @@ import android.hardware.usb.UsbManager
 
 data class UsbInspectionResult(val status: String, val details: String)
 
+// 0.1.3: probe all HID interfaces without detaching Android's mouse driver.
 object X11UsbController {
     const val VID = 0x1D57
     const val PID_RECEIVER = 0xFA60
