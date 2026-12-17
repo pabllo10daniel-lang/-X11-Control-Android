@@ -37,6 +37,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Slider
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
@@ -238,7 +243,7 @@ private fun X11Dashboard(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
-                Text("X11", color = Color(0xFF55E6B5), style = MaterialTheme.typography.labelLarge, letterSpacing = androidx.compose.ui.unit.TextUnit(4f, androidx.compose.ui.unit.TextUnitType.Sp))
+                Text("X11", color = Color(0xFF55E6B5), style = MaterialTheme.typography.labelLarge, letterSpacing = 4.sp)
                 Text("ARAÚJO", style = MaterialTheme.typography.headlineLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Black)
                 Text("MOUSE CONTROL CENTER", color = Color(0xFF91A0B8), style = MaterialTheme.typography.labelSmall)
             }
@@ -274,6 +279,12 @@ private fun X11Dashboard(
         var angleSnap by remember { mutableStateOf(false) }
         var rippleControl by remember { mutableStateOf(false) }
         var lightingMode by remember { mutableIntStateOf(1) }
+        var red by remember { mutableFloatStateOf(0f) }
+        var green by remember { mutableFloatStateOf(1f) }
+        var blue by remember { mutableFloatStateOf(0f) }
+        var speed by remember { mutableFloatStateOf(6f) }
+        var brightness by remember { mutableFloatStateOf(8f) }
+        var debounce by remember { mutableFloatStateOf(4f) }
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -314,16 +325,32 @@ private fun X11Dashboard(
                 ) { Text("Aplicar DPI e ajustes") }
             }
         }
-        Card(modifier = Modifier.fillMaxWidth()) {
+        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF121927)), shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Iluminação", style = MaterialTheme.typography.titleMedium)
-                Button(onClick = { onApplyLighting(0, listOf(0,255,0), 6, 8, 4) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Desligada") }
-                Button(onClick = { onApplyLighting(1, listOf(0,255,0), 6, 8, 4) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Cor fixa verde") }
-                Button(onClick = { onApplyLighting(2, listOf(0,255,0), 6, 8, 4) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Respiração verde") }
-                Button(onClick = { onApplyLighting(3, listOf(0,255,255), 6, 8, 4) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Neon ciano") }
-                Button(onClick = { onApplyLighting(4, listOf(255,0,180), 6, 8, 4) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Ciclo de cores") }
-                Button(onClick = { onApplyLighting(5, listOf(0,255,0), 6, 8, 4) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("DPI fixo") }
-                Button(onClick = { onApplyLighting(6, listOf(0,255,0), 6, 8, 4) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("DPI respirando") }
+                Text("Iluminação RGB", style = MaterialTheme.typography.titleMedium)
+                Box(Modifier.fillMaxWidth().height(64.dp).background(Brush.linearGradient(listOf(Color(red, green, blue).copy(alpha = 0.3f), Color(0xFF202A45))), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                    Text("X11 RGB", color = Color(red, green, blue), style = MaterialTheme.typography.titleLarge)
+                }
+                val modes = listOf("Desligada", "Fixa", "Respiração", "Neon", "Ciclo de cores", "DPI fixo", "DPI respirando")
+                modes.forEachIndexed { index, name ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = lightingMode == index, onClick = { lightingMode = index }, enabled = !busy)
+                        Text(name)
+                    }
+                }
+                Text("Paleta rápida")
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    listOf(Color(0xFF39E58C), Color(0xFF398BFF), Color(0xFFAA65FF), Color(0xFFFF5FA2), Color(0xFFFF4545), Color(0xFF36E4E8), Color(0xFFFFD34D), Color.White).forEach { color ->
+                        androidx.compose.material3.Surface(onClick = { red = color.red; green = color.green; blue = color.blue }, color = color, shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(27.dp)) {}
+                    }
+                }
+                Text("Vermelho: \${(red * 255).toInt()}"); Slider(red, { red = it }, valueRange = 0f..1f)
+                Text("Verde: \${(green * 255).toInt()}"); Slider(green, { green = it }, valueRange = 0f..1f)
+                Text("Azul: \${(blue * 255).toInt()}"); Slider(blue, { blue = it }, valueRange = 0f..1f)
+                Text("Velocidade: \${speed.toInt()}"); Slider(speed, { speed = it }, valueRange = 4f..8f, steps = 3)
+                Text("Brilho: \${(brightness / 8f * 100).toInt()}%"); Slider(brightness, { brightness = it }, valueRange = 1f..8f, steps = 6)
+                Text("Debounce: \${debounce.toInt()} ms"); Slider(debounce, { debounce = it }, valueRange = 2f..25f, steps = 22)
+                Button(onClick = { onApplyLighting(lightingMode, listOf((red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt()), speed.toInt(), brightness.toInt(), debounce.toInt()) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar RGB e debounce") }
             }
         }
         Text(
