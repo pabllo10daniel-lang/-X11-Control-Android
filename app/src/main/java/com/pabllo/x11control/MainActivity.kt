@@ -424,9 +424,9 @@ private fun X11Dashboard(
                 Spacer(Modifier.height(8.dp))
                 Text(details, style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))
-                Text("Teste avançado: desconecta por instantes somente a interface HID genérica 2 para tentar acessar o protocolo. O cursor pode pausar brevemente; o Android recebe a solicitação para reconectar o driver ao terminar.", style = MaterialTheme.typography.bodySmall)
+                Text("Captura avançada de bateria: escuta por 2,6 segundos o evento espontâneo da dongle 2.4 GHz. Para acessar o fluxo, o Android pode pausar o cursor temporariamente enquanto a interface HID 2 é reservada.", style = MaterialTheme.typography.bodySmall)
                 Button(onClick = onAdvancedDiagnostic, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                    Text("Executar diagnóstico avançado da interface 2")
+                    Text("Testar captura de bateria (pode pausar o cursor)")
                 }
             }
         }
