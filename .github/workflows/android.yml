@@ -27,6 +27,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Prepare launcher artwork
+        run: |
+          mkdir -p app/src/main/res/drawable-nodpi
+          base64 -d app/icon-source.b64 > app/src/main/res/drawable-nodpi/ic_launcher_art.webp
       - name: Build debug APK
         run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
       - name: Prepare versioned APK
