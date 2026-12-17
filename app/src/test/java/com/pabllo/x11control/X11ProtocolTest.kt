@@ -117,4 +117,18 @@ class X11ProtocolTest {
         }
         assertTrue(rejected)
     }
+    @Test
+    fun batteryHeartbeatAcceptsRealX11DischargingAndChargingFrames() {
+        assertEquals(42 to false, X11Protocol.parseBatteryEvent(byteArrayOf(0x03, 0x55, 0x40, 0x01, 0x2A)))
+        assertEquals(87 to true, X11Protocol.parseBatteryEvent(byteArrayOf(0x03, 0x55, 0x40, 0x03, 0x57)))
+    }
+
+    @Test
+    fun batteryHeartbeatRejectsWrongModelEventStateAndPercent() {
+        assertEquals(null, X11Protocol.parseBatteryEvent(byteArrayOf(0x03, 0x54, 0x40, 0x01, 0x50)))
+        assertEquals(null, X11Protocol.parseBatteryEvent(byteArrayOf(0x03, 0x55, 0x50, 0x00, 0x50)))
+        assertEquals(null, X11Protocol.parseBatteryEvent(byteArrayOf(0x03, 0x55, 0x40, 0x02, 0x50)))
+        assertEquals(null, X11Protocol.parseBatteryEvent(byteArrayOf(0x03, 0x55, 0x40, 0x01, 0x65)))
+    }
+
 }
