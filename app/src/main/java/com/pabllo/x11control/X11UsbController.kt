@@ -310,6 +310,36 @@ object X11UsbController {
         appendLine(raw.take(256).joinToString(" ") { "%02X".format(it.toInt() and 0xFF) })
         if (raw.size > 256) appendLine("... truncado para diagnóstico")
 
+        // Sanidade do endpoint de controle USB (EP0), sem reservar interfaces
+        // nem enviar comandos HID específicos do fabricante.
+        val deviceDescriptor = ByteArray(18)
+        val deviceDescriptorBytes = connection.controlTransfer(
+            0x80, 0x06, 0x0100, 0, deviceDescriptor, deviceDescriptor.size, 1200
+        )
+        appendLine("EP0 GET_DESCRIPTOR dispositivo (18 bytes): $deviceDescriptorBytes")
+        if (deviceDescriptorBytes > 0) {
+            appendLine("Descritor dispositivo: " + deviceDescriptor.copyOf(deviceDescriptorBytes).joinToString(" ") {
+                "%02X".format(it.toInt() and 0xFF)
+            })
+        }
+
+        val configDescriptor = ByteArray(9)
+        val configDescriptorBytes = connection.controlTransfer(
+            0x80, 0x06, 0x0200, 0, configDescriptor, configDescriptor.size, 1200
+        )
+        appendLine("EP0 GET_DESCRIPTOR configuração (9 bytes): $configDescriptorBytes")
+        if (configDescriptorBytes > 0) {
+            appendLine("Descritor configuração: " + configDescriptor.copyOf(configDescriptorBytes).joinToString(" ") {
+                "%02X".format(it.toInt() and 0xFF)
+            })
+        }
+
+        val deviceStatus = ByteArray(2)
+        val statusBytes = connection.controlTransfer(
+            0x80, 0x00, 0, 0, deviceStatus, deviceStatus.size, 1200
+        )
+        appendLine("EP0 GET_STATUS dispositivo (2 bytes): $statusBytes")
+
         for (index in 0 until device.interfaceCount) {
             val item = device.getInterface(index)
             if (item.interfaceClass != UsbConstants.USB_CLASS_HID) continue
