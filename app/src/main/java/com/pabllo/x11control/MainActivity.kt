@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -294,16 +295,62 @@ private fun X11Dashboard(
             Box(Modifier.size(62.dp).background(Brush.radialGradient(listOf(Color(0xFF55E6B5).copy(alpha = glow), Color(0xFF20334A))), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { Text("X11", fontWeight = androidx.compose.ui.text.font.FontWeight.Black) }
         }
 
-        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF121927)), shape = RoundedCornerShape(20.dp)) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Bateria do mouse", style = MaterialTheme.typography.titleMedium)
-                if (batteryPercent >= 0) {
-                    Text("$batteryPercent%", style = MaterialTheme.typography.headlineLarge, color = if (batteryPercent <= 20) Color(0xFFFF6B6B) else Color(0xFF55E6B5), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                    Text(if (batteryCharging) "Carregando" else if (batteryPercent <= 20) "Bateria baixa — conecte para carregar" else "Nível de carga recebido do mouse", color = Color(0xFF91A0B8))
-                    androidx.compose.material3.LinearProgressIndicator(progress = { batteryPercent / 100f }, modifier = Modifier.fillMaxWidth(), color = if (batteryPercent <= 20) Color(0xFFFF6B6B) else Color(0xFF55E6B5))
-                } else {
-                    Text("Aguardando informação de bateria do mouse...", color = Color(0xFF91A0B8))
-                    Text("O X11 envia o nível de carga por eventos do receptor enquanto está acordado.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF91A0B8))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF0D1726)),
+            shape = RoundedCornerShape(26.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .background(Brush.linearGradient(listOf(Color(0xFF142D42), Color(0xFF10172A), Color(0xFF17122D))))
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("ENERGIA DO DISPOSITIVO", color = Color(0xFF72F5D0), style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
+                        Text("Bateria X11", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    }
+                    Text(if (batteryCharging) "⚡ CARREGANDO" else "● AO VIVO", color = Color(0xFF72F5D0), style = MaterialTheme.typography.labelSmall)
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(112.dp)) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            progress = { if (batteryPercent >= 0) batteryPercent.coerceIn(0, 100) / 100f else 0f },
+                            modifier = Modifier.fillMaxSize(),
+                            color = if (batteryPercent in 0..20) Color(0xFFFF647C) else Color(0xFF55F2C0),
+                            trackColor = Color(0xFF26384D),
+                            strokeWidth = 9.dp
+                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(if (batteryPercent >= 0) "$batteryPercent%" else "--", style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, color = Color.White)
+                            Text("CARGA", color = Color(0xFF9CB3C8), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                        }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(
+                            when {
+                                batteryPercent < 0 -> "Aguardando sinal"
+                                batteryCharging -> "Carregamento ativo"
+                                batteryPercent <= 20 -> "Energia crítica"
+                                batteryPercent <= 50 -> "Energia moderada"
+                                else -> "Energia estável"
+                            },
+                            color = if (batteryPercent in 0..20) Color(0xFFFF8292) else Color(0xFF72F5D0),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                        )
+                        Text(
+                            if (batteryPercent >= 0) "Nível informado diretamente pelo receptor do mouse." else "Conecte o receptor 2.4 GHz e movimente o mouse para receber os dados.",
+                            color = Color(0xFF9CB3C8),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF36516B)))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("MONITORAMENTO DE ENERGIA", color = Color(0xFF9CB3C8), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                    Text(if (batteryPercent >= 0) "SINAL RECEBIDO" else "SEM LEITURA", color = Color(0xFF72F5D0), style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
