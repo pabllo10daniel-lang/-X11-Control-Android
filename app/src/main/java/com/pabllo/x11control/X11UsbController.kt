@@ -90,7 +90,9 @@ object X11UsbController {
 
             return UsbInspectionResult(
                 "O USB foi reconhecido, mas o protocolo do X11 não respondeu na interface testada.",
-                describeInterfaces(device) + "\n\n" + attempts.joinToString("\n")
+                describeInterfaces(device) + "\n\n" +
+                    describeHidDescriptors(connection, device) + "\n\n" +
+                    attempts.joinToString("\n")
             )
         } finally {
             connection.close()
@@ -295,6 +297,40 @@ object X11UsbController {
         if (transferred != report.size) return null
         if ((report[0].toInt() and 0xFF) != reportId) return null
         return report
+    }
+
+    private fun describeHidDescriptors(
+        connection: UsbDeviceConnection,
+        device: UsbDevice
+    ): String = buildString {
+        appendLine("Investigação HID — somente leitura")
+        val raw = connection.rawDescriptors
+        appendLine("Descritores USB brutos (${raw.size} bytes):")
+        appendLine(raw.take(256).joinToString(" ") { "%02X".format(it.toInt() and 0xFF) })
+        if (raw.size > 256) appendLine("... truncado para diagnóstico")
+
+        for (index in 0 until device.interfaceCount) {
+            val item = device.getInterface(index)
+            if (item.interfaceClass != UsbConstants.USB_CLASS_HID) continue
+            val descriptor = ByteArray(512)
+            val transferred = connection.controlTransfer(
+                0x81, // Device-to-host | Standard | Interface
+                0x06, // GET_DESCRIPTOR
+                0x2200, // HID Report Descriptor
+                item.id,
+                descriptor,
+                descriptor.size,
+                1200
+            )
+            appendLine("Interface ${item.id}: GET_DESCRIPTOR report=0x2200 retornou $transferred bytes.")
+            if (transferred > 0) {
+                appendLine(
+                    descriptor.copyOf(transferred).joinToString(" ") {
+                        "%02X".format(it.toInt() and 0xFF)
+                    }
+                )
+            }
+        }
     }
 
     private fun describeInterfaces(device: UsbDevice): String = buildString {
