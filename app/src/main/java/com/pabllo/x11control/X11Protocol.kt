@@ -145,13 +145,14 @@ object X11Protocol {
 
     fun parseBatteryEvent(report: ByteArray): Pair<Int, Boolean>? {
         if (report.size < 5 || (report[0].toInt() and 0xFF) != 0x03 ||
-            (report[1].toInt() and 0xFF) != 0x55 || (report[2].toInt() and 0xFF) != 0x40) return null
+            (report[1].toInt() and 0xFF) != 0x55) return null
+        val eventId = report[2].toInt() and 0xFF
+        if (eventId != 0x40 && eventId != 0x41) return null
         val state = report[3].toInt() and 0xFF
-        val percent = report[4].toInt() and 0xFF
-        // X11 wireless heartbeat: 0x01 = discharging, 0x03 = charging.
-        // Reject other event states rather than interpreting an unrelated packet as battery data.
-        if (state != 0x01 && state != 0x03) return null
-        if (percent !in 0..100) return null
+        val reportedPercent = report[4].toInt() and 0xFF
+        // X11 battery events: 0x01 discharging, 0x02 fully charged, 0x03 charging.
+        if (state !in 0x01..0x03 || reportedPercent !in 0..100) return null
+        val percent = if (state == 0x02) 100 else reportedPercent
         return percent to (state == 0x03)
     }
 
