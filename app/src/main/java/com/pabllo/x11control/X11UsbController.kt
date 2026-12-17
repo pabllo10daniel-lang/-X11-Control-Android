@@ -45,7 +45,7 @@ object X11UsbController {
                 val version = readFeature(connection, usbInterface, 0x0B, 0)
                 if (version == null ||
                     version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
-                    version.getOrNull(2)?.toInt()?.and(0xFF) != 0x55) {
+                    version.getOrNull(2)?.toInt()?.and(0xFF) != 0x01) {
                     attempts += "Interface ${usbInterface.id}: relatório 0x0B não validou. $lastTransportDiagnostic"
                     continue
                 }
@@ -142,8 +142,8 @@ object X11UsbController {
                         "%02X".format(it.toInt() and 0xFF)
                     })
                     val valid = version.getOrNull(1)?.toInt()?.and(0xFF) == 0x08 &&
-                        version.getOrNull(2)?.toInt()?.and(0xFF) == 0x55
-                    output.appendLine("Identificação X11 válida: $valid")
+                        version.getOrNull(2)?.toInt()?.and(0xFF) == 0x01
+                    output.appendLine("Relatório de versão válido (0x0B); modelo X11 deve ser confirmado pelo evento de entrada 03 55: $valid")
                     if (valid) {
                         // Somente leitura: buscar os três blocos básicos de configuração.
                         for ((reportId, label, flag) in listOf(
