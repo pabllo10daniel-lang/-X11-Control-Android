@@ -106,9 +106,32 @@ object X11Protocol {
         return report
     }
 
-    fun buttonMapReport(entries: List<ByteArray>): ByteArray {
-        require(entries.size == 18 && entries.all { it.size == 3 })
-        require(entries.any { it[0].toInt() == 0x02 }) { "Mantenha pelo menos um botão como clique esquerdo." }
+    fun buttonMapReport(visibleActions: List<String>): ByteArray {
+        require(visibleActions.size == 5) { "Configure os cinco botões editáveis do X11." }
+        val actionCodes = mapOf(
+            "off" to byteArrayOf(0x01, 0, 0), "left" to byteArrayOf(0x02, 0, 0),
+            "right" to byteArrayOf(0x03, 0, 0), "middle" to byteArrayOf(0x04, 0, 0),
+            "back" to byteArrayOf(0x05, 0, 0), "forward" to byteArrayOf(0x06, 0, 0),
+            "double_click" to byteArrayOf(0x07, 0, 0), "fire" to byteArrayOf(0x08, 0, 0),
+            "scroll_up" to byteArrayOf(0x09, 0, 0), "scroll_down" to byteArrayOf(0x0A, 0, 0),
+            "dpi_cycle" to byteArrayOf(0x0D, 0, 0), "dpi_up" to byteArrayOf(0x0E, 0, 0),
+            "dpi_down" to byteArrayOf(0x0F, 0, 0), "media_player" to byteArrayOf(0x15, 0, 0),
+            "play_pause" to byteArrayOf(0x18, 0, 0), "mute" to byteArrayOf(0x1A, 0, 0),
+            "volume_up" to byteArrayOf(0x1B, 0, 0), "volume_down" to byteArrayOf(0x1C, 0, 0),
+            "browser_forward" to byteArrayOf(0x20, 0, 0), "browser_back" to byteArrayOf(0x21, 0, 0),
+            "browser_home" to byteArrayOf(0x25, 0, 0)
+        )
+        require(visibleActions.all { it in actionCodes }) { "Ação de botão não suportada." }
+        require("left" in visibleActions) { "Mantenha pelo menos um botão como clique esquerdo." }
+        val entries = MutableList(18) { byteArrayOf(0x01, 0, 0) }
+        entries[0] = actionCodes.getValue(visibleActions[0])
+        entries[1] = actionCodes.getValue(visibleActions[1])
+        entries[2] = actionCodes.getValue(visibleActions[2])
+        entries[5] = byteArrayOf(0x0D, 0, 0) // botão DPI físico: não editável no software original
+        entries[6] = actionCodes.getValue(visibleActions[3])
+        entries[7] = actionCodes.getValue(visibleActions[4])
+        entries[16] = byteArrayOf(0x09, 0, 0)
+        entries[17] = byteArrayOf(0x0A, 0, 0)
         val report = ByteArray(59)
         report[0] = 0x08
         report[1] = 0x3B
