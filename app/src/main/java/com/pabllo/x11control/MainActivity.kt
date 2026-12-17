@@ -168,7 +168,8 @@ class MainActivity : ComponentActivity() {
                             onAdvancedDiagnostic = ::runAdvancedDiagnostic,
                             onApplyPolling = ::applyPolling,
                             onApplyDpi = ::applyDpiStages,
-                            onApplyLighting = ::applyLighting
+                            onApplyLighting = ::applyLighting,
+                            onApplyButtonMapping = ::applyButtonMapping
                         )
                     }
                 }
@@ -262,6 +263,10 @@ class MainActivity : ComponentActivity() {
                 rippleControl = rippleControl
             )
         }
+    }
+
+    private fun applyButtonMapping(actions: List<String>) {
+        withAuthorizedX11 { device -> X11UsbController.setButtonMapping(usbManager, device, actions) }
     }
 
     private fun applyLighting(mode: Int, rgb: List<Int>, speed: Int, brightness: Int, debounce: Int) {
@@ -423,7 +428,8 @@ private fun X11Dashboard(
     onAdvancedDiagnostic: () -> Unit,
     onApplyPolling: (Int) -> Unit,
     onApplyDpi: (List<Int>, Int, Boolean, Boolean) -> Unit,
-    onApplyLighting: (Int, List<Int>, Int, Int, Int) -> Unit
+    onApplyLighting: (Int, List<Int>, Int, Int, Int) -> Unit,
+    onApplyButtonMapping: (List<String>) -> Unit
 ) {
     val glow = rememberInfiniteTransition(label = "x11-glow").animateFloat(0.25f, 0.8f, infiniteRepeatable(tween(1500), RepeatMode.Reverse), label = "glow").value
     Column(
@@ -578,6 +584,18 @@ private fun X11Dashboard(
         var speed by remember { mutableFloatStateOf(6f) }
         var brightness by remember { mutableFloatStateOf(8f) }
         var debounce by remember { mutableFloatStateOf(4f) }
+        val buttonActions = remember { mutableStateListOf("left", "right", "middle", "forward", "back") }
+        var expandedButtonMenu by remember { mutableIntStateOf(-1) }
+        val buttonNames = listOf("Clique esquerdo", "Clique direito", "Clique do meio", "Botão lateral 4 (avançar)", "Botão lateral 5 (voltar)")
+        val buttonOptions = listOf(
+            "Clique esquerdo" to "left", "Clique direito" to "right", "Clique do meio" to "middle",
+            "Voltar" to "back", "Avançar" to "forward", "Desativado" to "off",
+            "Duplo clique" to "double_click", "Fire" to "fire", "Rolar para cima" to "scroll_up",
+            "Rolar para baixo" to "scroll_down", "Alternar DPI" to "dpi_cycle", "Aumentar DPI" to "dpi_up",
+            "Diminuir DPI" to "dpi_down", "Play/Pause" to "play_pause", "Volume +" to "volume_up",
+            "Volume -" to "volume_down", "Silenciar" to "mute", "Página inicial" to "browser_home",
+            "Voltar no navegador" to "browser_back", "Avançar no navegador" to "browser_forward"
+        )
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -629,6 +647,40 @@ private fun X11Dashboard(
                 ) { Text("Aplicar DPI e ativar estágio ${activeDpiStage}") }
             }
         }
+        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF121927)), shape = RoundedCornerShape(20.dp)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Mapeamento dos botões", style = MaterialTheme.typography.titleMedium)
+                Text("Escolha a função dos cinco botões configuráveis. O botão físico de DPI e a roda permanecem com as funções originais.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9CB3C8))
+                buttonActions.forEachIndexed { index, action ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(buttonNames[index], modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Box {
+                            androidx.compose.material3.TextButton(onClick = { expandedButtonMenu = index }, enabled = !busy) {
+                                Text(buttonOptions.firstOrNull { it.second == action }?.first ?: action)
+                            }
+                            androidx.compose.material3.DropdownMenu(
+                                expanded = expandedButtonMenu == index,
+                                onDismissRequest = { expandedButtonMenu = -1 }
+                            ) {
+                                buttonOptions.forEach { option ->
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text(option.first) },
+                                        onClick = { buttonActions[index] = option.second; expandedButtonMenu = -1 }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Button(
+                    onClick = { onApplyButtonMapping(buttonActions.toList()) },
+                    enabled = !busy && "left" in buttonActions,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Aplicar mapeamento dos botões") }
+                Text("O receptor confirma o envio, mas o protocolo não permite reler esse mapa. É necessário pressionar os botões para validar o resultado.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9CB3C8))
+            }
+        }
+
         Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF121927)), shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Iluminação RGB", style = MaterialTheme.typography.titleMedium)
