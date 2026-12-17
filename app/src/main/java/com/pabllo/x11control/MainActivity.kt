@@ -369,6 +369,33 @@ private fun X11Splash() {
 }
 
 @androidx.compose.runtime.Composable
+private fun X11MousePreview(ledColor: Color, modifier: Modifier = Modifier) {
+    val pulse = rememberInfiniteTransition(label = "x11-dpi-led")
+        .animateFloat(0.45f, 1f, infiniteRepeatable(tween(650), RepeatMode.Reverse), label = "led-pulse").value
+    androidx.compose.foundation.Canvas(modifier) {
+        val cx = size.width / 2f
+        val mouseW = size.width * 0.70f
+        val left = cx - mouseW / 2f
+        val right = cx + mouseW / 2f
+        val h = size.height
+        val shell = androidx.compose.ui.graphics.Path().apply {
+            moveTo(cx, h * 0.96f)
+            cubicTo(left, h * 0.78f, left, h * 0.34f, cx - mouseW * 0.27f, h * 0.12f)
+            cubicTo(cx - mouseW * 0.12f, h * 0.01f, cx + mouseW * 0.12f, h * 0.01f, cx + mouseW * 0.27f, h * 0.12f)
+            cubicTo(right, h * 0.34f, right, h * 0.78f, cx, h * 0.96f)
+            close()
+        }
+        drawPath(shell, Color(0xFF30343D))
+        drawPath(shell, Color(0xFF929AA8), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+        drawLine(Color(0xFF929AA8), androidx.compose.ui.geometry.Offset(cx, h * 0.13f), androidx.compose.ui.geometry.Offset(cx, h * 0.43f), 1.5.dp.toPx())
+        drawRoundRect(Color(0xFF11151B), androidx.compose.ui.geometry.Offset(cx - mouseW * 0.075f, h * 0.20f), androidx.compose.ui.geometry.Size(mouseW * 0.15f, h * 0.16f), androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()))
+        drawRoundRect(Color(0xFF77808E), androidx.compose.ui.geometry.Offset(cx - mouseW * 0.035f, h * 0.22f), androidx.compose.ui.geometry.Size(mouseW * 0.07f, h * 0.09f), androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
+        drawRoundRect(ledColor.copy(alpha = pulse), androidx.compose.ui.geometry.Offset(cx - mouseW * 0.15f, h * 0.405f), androidx.compose.ui.geometry.Size(mouseW * 0.30f, 5.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+        drawCircle(ledColor.copy(alpha = 0.18f * pulse), mouseW * 0.18f, androidx.compose.ui.geometry.Offset(cx, h * 0.43f))
+    }
+}
+
+@androidx.compose.runtime.Composable
 private fun X11Dashboard(
     status: String,
     details: String,
@@ -391,32 +418,9 @@ private fun X11Dashboard(
         modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF28171B), Color(0xFF100D10), Color(0xFF100D10)))).verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text(
-                    "X11",
-                    color = Color(0xFFFF5963),
-                    fontSize = 25.sp,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
-                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
-                    letterSpacing = 1.sp
-                )
-                Text(
-                    "ARAÚJO",
-                    color = Color.White,
-                    fontSize = 29.sp,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Cursive,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
-                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                    letterSpacing = 1.sp,
-                    style = MaterialTheme.typography.headlineLarge.copy(
-                        shadow = androidx.compose.ui.graphics.Shadow(Color(0x99FF3545), blurRadius = 10f)
-                    )
-                )
-                Text("MOUSE CONTROL CENTER", color = Color(0xFFBBA9AB), style = MaterialTheme.typography.labelSmall)
-            }
-            Box(Modifier.size(62.dp).background(Brush.radialGradient(listOf(Color(0xFFE5484D).copy(alpha = glow), Color(0xFF492126))), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { Text("X11", fontWeight = androidx.compose.ui.text.font.FontWeight.Black) }
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("ATTACK SHARK", color = Color.White, fontSize = 27.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, letterSpacing = 3.sp)
+            Text("X11  /  ARAÚJO CONTROL", color = Color(0xFFFF5963), fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 3.sp)
         }
 
         Card(
@@ -592,16 +596,29 @@ private fun X11Dashboard(
                         )
                     }
                 }
-                dpiValues.forEachIndexed { index, value ->
-                    OutlinedTextField(
-                        value = value,
-                        onValueChange = { updated -> dpiValues[index] = updated.filter(Char::isDigit).take(5) },
-                        label = { Text("Estágio ${index + 1} (50–22000)") },
-                        singleLine = true,
-                        enabled = !busy,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                val dpiColors = listOf(Color(0xFFFF4545), Color(0xFF45E879), Color(0xFF438BFF), Color(0xFFFFD447), Color(0xFF37DCE8), Color(0xFFFF5FB5))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        dpiValues.forEachIndexed { index, value ->
+                            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("DPI ${index + 1}", color = dpiColors[index], style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                    Text("${value} DPI", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                                }
+                                Slider(
+                                    value = value.toFloatOrNull()?.coerceIn(50f, 22000f) ?: 800f,
+                                    onValueChange = { updated -> dpiValues[index] = (((updated / 50f).toInt() * 50).coerceIn(50, 22000)).toString() },
+                                    valueRange = 50f..22000f,
+                                    enabled = !busy,
+                                    colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = dpiColors[index], activeTrackColor = dpiColors[index], inactiveTrackColor = Color(0xFF41414A))
+                                )
+                            }
+                        }
+                    }
+                    Column(Modifier.width(150.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        X11MousePreview(ledColor = dpiColors[(activeDpiStage - 1).coerceIn(0, 5)], modifier = Modifier.fillMaxWidth().height(170.dp))
+                        Text("LED DPI", color = dpiColors[(activeDpiStage - 1).coerceIn(0, 5)], style = MaterialTheme.typography.labelSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    }
                 }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Text("Angle Snap")
