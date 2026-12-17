@@ -45,6 +45,7 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/x11-release.jks"
+            test -s "$RUNNER_TEMP/x11-release.jks"
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
@@ -58,8 +59,17 @@ jobs:
           X11_SIGNING_KEY_ALIAS: ${{ secrets.X11_SIGNING_KEY_ALIAS }}
           X11_SIGNING_KEY_PASSWORD: ${{ secrets.X11_SIGNING_KEY_PASSWORD }}
         run: |
+          test -n "$X11_SIGNING_STORE_PASSWORD"
+          test -n "$X11_SIGNING_KEY_ALIAS"
+          test -n "$X11_SIGNING_KEY_PASSWORD"
+          keytool -list -keystore "$X11_SIGNING_STORE_FILE" -storepass "$X11_SIGNING_STORE_PASSWORD" -alias "$X11_SIGNING_KEY_ALIAS" >/dev/null
           gradle --no-daemon :app:assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk "dist/X11-Araujo-v${{ steps.version.outputs.version }}-signed.apk"
+          APK_PATH=$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print -quit)
+          test -n "$APK_PATH"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$APK_PATH"
+          cp "$APK_PATH" "dist/X11-Araujo-v${{ steps.version.outputs.version }}-signed.apk"
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
