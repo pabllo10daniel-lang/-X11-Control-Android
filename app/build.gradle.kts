@@ -22,7 +22,10 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 33
-        versionName = "0.2.23" // USB permission flow fixningConfigs {
+        versionName = "0.2.23" // USB connection recovery
+    }
+
+    signingConfigs {
         if (hasReleaseSigning) {
             create("release") {
                 storeFile = file(signingStoreFile!!)
