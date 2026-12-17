@@ -118,9 +118,9 @@ object X11UsbController {
             output.appendLine("Nenhum relatório de configuração DPI/RGB será enviado.")
 
             val claimed = connection.claimInterface(item, false)
-            output.appendLine("claimInterface(2, force=true): $claimed")
+            output.appendLine("claimInterface(2, force=false): $claimed")
             if (!claimed) {
-                output.appendLine("O Android não conseguiu reivindicar a interface mesmo com force=true.")
+                output.appendLine("O Android mantém a interface sob controle do driver HID. O diagnóstico não força a desconexão.")
                 return UsbInspectionResult("A interface 2 continua inacessível.", output.toString())
             }
 
@@ -235,49 +235,64 @@ object X11UsbController {
         return applyAndVerify(manager, device, report)
     }
 
+    // Android owns the composite HID interface for pointer input. Do not claim
+    // or detach it: Feature reports use EP0 control transfers and must be attempted
+    // without taking the interface away from the system mouse driver.
     private fun applyAndVerify(manager: UsbManager, device: UsbDevice, report: ByteArray): UsbInspectionResult {
         if (device.vendorId != VID || device.productId != PID_RECEIVER)
-            return UsbInspectionResult("Gravação bloqueada.", "A confirmação por ACK está habilitada somente para o receptor 2.4 GHz 1D57:FA60.")
+            return UsbInspectionResult("Gravação bloqueada.", "Somente o receptor 2.4 GHz 1D57:FA60 está habilitado.")
         val connection = manager.openDevice(device)
             ?: return UsbInspectionResult("Não foi possível abrir o dispositivo USB.", "Confira a permissão USB.")
         val item = (0 until device.interfaceCount).map { device.getInterface(it) }
             .firstOrNull { it.id == 2 && it.interfaceClass == UsbConstants.USB_CLASS_HID }
             ?: run { connection.close(); return UsbInspectionResult("Interface HID 2 não encontrada.", describeInterfaces(device)) }
         try {
-            if (!connection.claimInterface(item, false))
-                return UsbInspectionResult("Não foi possível reservar a interface HID 2.", "Nenhuma configuração foi enviada.")
-            try {
-                val version = readFeature(connection, item, 0x0B, 0)
-                if (version == null || version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
-                    version.getOrNull(2)?.toInt()?.and(0xFF) != 0x55)
-                    return UsbInspectionResult("Identificação X11 não confirmada.", "Gravação bloqueada. $lastTransportDiagnostic")
-                val input = (0 until item.endpointCount).map { item.getEndpoint(it) }
-                    .firstOrNull { it.direction == UsbConstants.USB_DIR_IN && it.type == UsbConstants.USB_ENDPOINT_XFER_INT }
-                    ?: return UsbInspectionResult("Endpoint interrupt-IN não encontrado.", "Nenhuma configuração foi enviada.")
-                val reportId = report[0].toInt() and 0xFF
-                val ack = sendFeatureUntilAck(connection, item, input, reportId, report)
-                if (!ack.success) return UsbInspectionResult("O receptor não confirmou a alteração.", ack.details)
-                if (reportId == 0x08) {
-                    return UsbInspectionResult("Mapeamento enviado e confirmado por ACK.", "O receptor confirmou o relatório de botões. O firmware não oferece leitura de retorno para o mapa 0x08; a conferência final é funcional, pressionando os botões.")
+            val version = readFeature(connection, item, 0x0B, 0)
+            if (version == null || version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08) {
+                return UsbInspectionResult(
+                    "Canal de configuração HID indisponível.",
+                    "Não foi possível ler o relatório de identificação 0x0B sem reivindicar a interface. $lastTransportDiagnostic"
+                )
+            }
+            val reportId = report[0].toInt() and 0xFF
+            val name = when (reportId) {
+                0x04 -> "DPI, Angle Snap e Ripple Control"
+                0x05 -> "iluminação e debounce"
+                0x06 -> "polling rate"
+                0x08 -> "mapeamento de botões"
+                else -> "configuração"
+            }
+            // Try SET_FEATURE followed by a read-back. Do not consume interrupt-IN:
+            // that endpoint also carries the live pointer stream and ACKs.
+            var lastFailure = "O receptor não confirmou a alteração por leitura."
+            repeat(3) { attempt ->
+                if (!setFeature(connection, item, reportId, report)) {
+                    lastFailure = "SET_FEATURE 0x%02X retornou %d bytes; esperado %d.".format(reportId, lastSetTransfer, report.size)
+                    Thread.sleep(120)
+                    return@repeat
                 }
+                Thread.sleep(120)
                 val actual = readFeature(connection, item, reportId, 1)
-                    ?: return UsbInspectionResult("ACK recebido, mas a releitura falhou.", lastTransportDiagnostic)
+                if (actual == null) {
+                    lastFailure = "SET_FEATURE foi enviado, mas a releitura falhou. $lastTransportDiagnostic"
+                    return@repeat
+                }
                 val matches = when (reportId) {
                     0x06 -> actual.getOrNull(3) == report.getOrNull(3)
                     0x05 -> actual.copyOfRange(3, 11).contentEquals(report.copyOfRange(3, 11))
                     0x04 -> actual.copyOfRange(3, 52).contentEquals(report.copyOfRange(3, 52))
                     else -> false
                 }
-                val name = when (reportId) {
-                    0x04 -> "DPI, Angle Snap e Ripple Control"
-                    0x05 -> "iluminação e debounce"
-                    0x06 -> "polling rate"
-                    else -> "configuração"
-                }
-                return if (matches) UsbInspectionResult("Configuração aplicada e confirmada.", "$name: ACK recebido e leitura corresponde ao valor enviado.")
-                else UsbInspectionResult("ACK recebido, mas a leitura não corresponde.", "$name não foi confirmado por leitura.")
-            } finally { connection.releaseInterface(item) }
-        } finally { connection.close() }
+                if (matches) return UsbInspectionResult(
+                    "Configuração aplicada e confirmada por leitura.",
+                    "$name: relatório relido e corresponde ao valor enviado (tentativa ${attempt + 1}/3). O ACK interrupt-IN não foi consumido para preservar o cursor."
+                )
+                lastFailure = "$name: o relatório foi relido, mas os bytes não correspondem ao valor enviado."
+            }
+            return UsbInspectionResult("Não foi possível confirmar a alteração.", lastFailure)
+        } finally {
+            connection.close()
+        }
     }
 
     private data class AckResult(val success: Boolean, val details: String)
