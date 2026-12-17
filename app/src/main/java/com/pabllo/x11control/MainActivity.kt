@@ -37,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -332,7 +333,7 @@ private fun X11Splash() {
     val logoScale = androidx.compose.runtime.remember { Animatable(0.08f) }
     val logoAlpha = androidx.compose.runtime.remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.launch {
+        launch {
             logoScale.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = 1900, easing = FastOutSlowInEasing)
