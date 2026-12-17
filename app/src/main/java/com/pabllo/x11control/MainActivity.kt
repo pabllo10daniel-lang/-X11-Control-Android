@@ -149,8 +149,8 @@ class MainActivity : ComponentActivity() {
                 delay(3000)
                 showSplash = false
             }
-            MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Color(0xFF55E6B5), secondary = Color(0xFF8B7CFF), background = Color(0xFF080B12), surface = Color(0xFF121927), onSurface = Color(0xFFEAF0FA))) {
-                Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF080B12)) {
+            MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Color(0xFFE5484D), secondary = Color(0xFFFF8585), background = Color(0xFF100D10), surface = Color(0xFF1B1518), onSurface = Color(0xFFF7ECEC))) {
+                Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF100D10)) {
                     if (showSplash) {
                         X11Splash()
                     } else {
@@ -369,7 +369,7 @@ private fun X11Splash() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.linearGradient(listOf(Color(0xFF050810), Color(0xFF10283A), Color(0xFF090D19)))),
+            .background(Brush.linearGradient(listOf(Color(0xFF090809), Color(0xFF2B1519), Color(0xFF100D10)))),
         contentAlignment = Alignment.Center
     ) {
         Box(
@@ -381,7 +381,7 @@ private fun X11Splash() {
                     alpha = logoAlpha.value
                 }
                 .background(
-                    Brush.radialGradient(listOf(Color(0xFF1C665E).copy(alpha = 0.42f), Color.Transparent)),
+                    Brush.radialGradient(listOf(Color(0xFF8F252D).copy(alpha = 0.42f), Color.Transparent)),
                     RoundedCornerShape(40.dp)
                 ),
             contentAlignment = Alignment.Center
@@ -389,7 +389,7 @@ private fun X11Splash() {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     "X11",
-                    color = Color(0xFF62F5C5),
+                    color = Color(0xFFFF555B),
                     fontSize = 64.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
                     letterSpacing = (-3).sp
@@ -403,7 +403,7 @@ private fun X11Splash() {
                 )
                 Text(
                     "MOUSE CONTROL",
-                    color = Color(0xFF8EA8BD),
+                    color = Color(0xFFBDA9AA),
                     fontSize = 9.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                     letterSpacing = 4.sp
@@ -433,48 +433,48 @@ private fun X11Dashboard(
 ) {
     val glow = rememberInfiniteTransition(label = "x11-glow").animateFloat(0.25f, 0.8f, infiniteRepeatable(tween(1500), RepeatMode.Reverse), label = "glow").value
     Column(
-        modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF15263D), Color(0xFF080B12), Color(0xFF080B12)))).verticalScroll(rememberScrollState()).padding(20.dp),
+        modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF28171B), Color(0xFF100D10), Color(0xFF100D10)))).verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
-                Text("X11", color = Color(0xFF55E6B5), style = MaterialTheme.typography.labelLarge, letterSpacing = 4.sp)
+                Text("X11", color = Color(0xFFE5484D), style = MaterialTheme.typography.labelLarge, letterSpacing = 4.sp)
                 Text("ARAÚJO", style = MaterialTheme.typography.headlineLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Black)
-                Text("MOUSE CONTROL CENTER", color = Color(0xFF91A0B8), style = MaterialTheme.typography.labelSmall)
+                Text("MOUSE CONTROL CENTER", color = Color(0xFFBBA9AB), style = MaterialTheme.typography.labelSmall)
             }
-            Box(Modifier.size(62.dp).background(Brush.radialGradient(listOf(Color(0xFF55E6B5).copy(alpha = glow), Color(0xFF20334A))), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { Text("X11", fontWeight = androidx.compose.ui.text.font.FontWeight.Black) }
+            Box(Modifier.size(62.dp).background(Brush.radialGradient(listOf(Color(0xFFE5484D).copy(alpha = glow), Color(0xFF492126))), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { Text("X11", fontWeight = androidx.compose.ui.text.font.FontWeight.Black) }
         }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF0D1726)),
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1417)),
             shape = RoundedCornerShape(26.dp)
         ) {
             Column(
                 modifier = Modifier
-                    .background(Brush.linearGradient(listOf(Color(0xFF142D42), Color(0xFF10172A), Color(0xFF17122D))))
+                    .background(Brush.linearGradient(listOf(Color(0xFF321A1F), Color(0xFF191316), Color(0xFF241519))))
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("ENERGIA DO DISPOSITIVO", color = Color(0xFF72F5D0), style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
+                        Text("ENERGIA DO DISPOSITIVO", color = Color(0xFFFF666B), style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
                         Text("Bateria X11", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     }
-                    Text(if (batteryPercent >= 0 && batteryCharging) "⚡ CARREGANDO" else if (batteryPercent >= 0) "● ATUALIZADO" else "○ SEM SINAL", color = if (batteryPercent >= 0) Color(0xFF72F5D0) else Color(0xFFFFC66D), style = MaterialTheme.typography.labelSmall)
+                    Text(if (batteryPercent >= 0 && batteryCharging) "⚡ CARREGANDO" else if (batteryPercent >= 0) "● ATUALIZADO" else "○ SEM SINAL", color = if (batteryPercent >= 0) Color(0xFFFF666B) else Color(0xFFFFC078), style = MaterialTheme.typography.labelSmall)
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(112.dp)) {
                         androidx.compose.material3.CircularProgressIndicator(
                             progress = { if (batteryPercent >= 0) batteryPercent.coerceIn(0, 100) / 100f else 0f },
                             modifier = Modifier.fillMaxSize(),
-                            color = if (batteryPercent in 0..20) Color(0xFFFF647C) else Color(0xFF55F2C0),
-                            trackColor = Color(0xFF26384D),
+                            color = if (batteryPercent in 0..20) Color(0xFFFF5963) else Color(0xFFFF656B),
+                            trackColor = Color(0xFF553037),
                             strokeWidth = 9.dp
                         )
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(if (batteryPercent >= 0) "$batteryPercent%" else "--", style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, color = Color.White)
-                            Text("CARGA", color = Color(0xFF9CB3C8), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                            Text("CARGA", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                         }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -486,69 +486,69 @@ private fun X11Dashboard(
                                 batteryPercent <= 50 -> "Energia moderada"
                                 else -> "Energia estável"
                             },
-                            color = if (batteryPercent in 0..20) Color(0xFFFF8292) else Color(0xFF72F5D0),
+                            color = if (batteryPercent in 0..20) Color(0xFFFF8B91) else Color(0xFFFF666B),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
                         )
                         Text(
                             if (batteryPercent >= 0) "Nível informado diretamente pelo receptor do mouse." else "Conecte o receptor 2.4 GHz e movimente o mouse para receber os dados.",
-                            color = Color(0xFF9CB3C8),
+                            color = Color(0xFFC2B0B2),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF36516B)))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF63383E)))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("MONITORAMENTO DE ENERGIA", color = Color(0xFF9CB3C8), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
-                    Text(if (batteryPercent >= 0) "DADO RECENTE" else "SEM DADO RECENTE", color = if (batteryPercent >= 0) Color(0xFF72F5D0) else Color(0xFFFFC66D), style = MaterialTheme.typography.labelSmall)
+                    Text("MONITORAMENTO DE ENERGIA", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                    Text(if (batteryPercent >= 0) "DADO RECENTE" else "SEM DADO RECENTE", color = if (batteryPercent >= 0) Color(0xFFFF666B) else Color(0xFFFFC078), style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF0D1726)),
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1417)),
             shape = RoundedCornerShape(26.dp)
         ) {
             Column(
-                modifier = Modifier.background(Brush.linearGradient(listOf(Color(0xFF142D42), Color(0xFF10172A), Color(0xFF17122D)))).padding(18.dp),
+                modifier = Modifier.background(Brush.linearGradient(listOf(Color(0xFF321A1F), Color(0xFF191316), Color(0xFF241519)))).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column {
-                        Text("DESEMPENHO DO SENSOR", color = Color(0xFF72F5D0), style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
+                        Text("DESEMPENHO DO SENSOR", color = Color(0xFFFF666B), style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
                         Text("Leitor de polling rate", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     }
-                    Text(if (hzTestActive) "● AO VIVO" else "○ PAUSADO", color = if (hzTestActive) Color(0xFF72F5D0) else Color(0xFF9CB3C8), style = MaterialTheme.typography.labelSmall)
+                    Text(if (hzTestActive) "● AO VIVO" else "○ PAUSADO", color = if (hzTestActive) Color(0xFFFF666B) else Color(0xFFC2B0B2), style = MaterialTheme.typography.labelSmall)
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
                         androidx.compose.material3.CircularProgressIndicator(
                             progress = { (detectedHz.coerceIn(0, 1000) / 1000f) },
                             modifier = Modifier.fillMaxSize(),
-                            color = Color(0xFF55F2C0),
-                            trackColor = Color(0xFF26384D),
+                            color = Color(0xFFFF656B),
+                            trackColor = Color(0xFF553037),
                             strokeWidth = 9.dp
                         )
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(if (hzTestActive && detectedHz > 0) "$detectedHz" else "---", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Black)
-                            Text("Hz", color = Color(0xFF9CB3C8), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                            Text("Hz", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                         }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(if (!hzTestActive) "Teste em espera" else if (detectedHz > 0) "Sinal de movimento detectado" else "Movimente o mouse", color = Color(0xFF72F5D0), style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                        Text("Amostras recebidas: $hzSamples", color = Color(0xFF9CB3C8), style = MaterialTheme.typography.bodySmall)
-                        Text("Leitura dos eventos de mouse entregues pelo Android.", color = Color(0xFF9CB3C8), style = MaterialTheme.typography.bodySmall)
+                        Text(if (!hzTestActive) "Teste em espera" else if (detectedHz > 0) "Sinal de movimento detectado" else "Movimente o mouse", color = Color(0xFFFF666B), style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        Text("Amostras recebidas: $hzSamples", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.bodySmall)
+                        Text("Leitura dos eventos de mouse entregues pelo Android.", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Button(onClick = onToggleHzTest, modifier = Modifier.fillMaxWidth()) {
                     Text(if (hzTestActive) "Parar teste" else "Iniciar teste de Hz")
                 }
-                Text("A leitura pode variar conforme o Android, o receptor e o modo DeX; não representa uma medição USB laboratorial.", color = Color(0xFF8299AD), style = MaterialTheme.typography.labelSmall)
+                Text("A leitura pode variar conforme o Android, o receptor e o modo DeX; não representa uma medição USB laboratorial.", color = Color(0xFFAA9699), style = MaterialTheme.typography.labelSmall)
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF121927)), shape = RoundedCornerShape(20.dp)) {
+        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Conexão 2.4 GHz / USB", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
@@ -560,7 +560,7 @@ private fun X11Dashboard(
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF121927)), shape = RoundedCornerShape(20.dp)) {
+        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Diagnóstico", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
@@ -647,10 +647,10 @@ private fun X11Dashboard(
                 ) { Text("Aplicar DPI e ativar estágio ${activeDpiStage}") }
             }
         }
-        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF121927)), shape = RoundedCornerShape(20.dp)) {
+        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Mapeamento dos botões", style = MaterialTheme.typography.titleMedium)
-                Text("Escolha a função dos cinco botões configuráveis. O botão físico de DPI e a roda permanecem com as funções originais.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9CB3C8))
+                Text("Escolha a função dos cinco botões configuráveis. O botão físico de DPI e a roda permanecem com as funções originais.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFC2B0B2))
                 buttonActions.forEachIndexed { index, action ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(buttonNames[index], modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -677,11 +677,11 @@ private fun X11Dashboard(
                     enabled = !busy && "left" in buttonActions,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Aplicar mapeamento dos botões") }
-                Text("O receptor confirma o envio, mas o protocolo não permite reler esse mapa. É necessário pressionar os botões para validar o resultado.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9CB3C8))
+                Text("O receptor confirma o envio, mas o protocolo não permite reler esse mapa. É necessário pressionar os botões para validar o resultado.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFC2B0B2))
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF121927)), shape = RoundedCornerShape(20.dp)) {
+        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Iluminação RGB", style = MaterialTheme.typography.titleMedium)
                 Box(Modifier.fillMaxWidth().height(64.dp).background(Brush.linearGradient(listOf(Color(red, green, blue).copy(alpha = 0.3f), Color(0xFF202A45))), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
