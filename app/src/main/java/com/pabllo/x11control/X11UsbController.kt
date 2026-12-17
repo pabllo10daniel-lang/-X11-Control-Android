@@ -34,21 +34,20 @@ object X11UsbController {
 
             val attempts = mutableListOf<String>()
             for (usbInterface in candidates.sortedBy { if (it.id == 2) 0 else 1 }) {
-                if (!connection.claimInterface(usbInterface, true)) {
+                if (!connection.claimInterface(usbInterface, false)) {
                     attempts += "Interface ${usbInterface.id}: não foi possível reservar."
                     continue
                 }
 
                 try {
-                    // O model ID 0x55 chega no relatório interrupt-IN 03 55,
-                    // não no relatório de versão 0x0B.
-                    if (!readModelEvent(connection, usbInterface)) {
-                        attempts += "Interface ${usbInterface.id}: não recebeu o evento de identificação 03 55."
-                        continue
-                    }
+                    // Identificação passiva pela resposta do relatório 0x0B.
+                    // Não consumir o endpoint interrupt-IN: ele também transporta
+                    // eventos do receptor e pode interromper o mouse no Android.
                     val version = readFeature(connection, usbInterface, 0x0B, 0)
-                    if (version == null || version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08) {
-                        attempts += "Interface ${usbInterface.id}: evento X11 recebido, mas versão HID não foi validada."
+                    if (version == null ||
+                        version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
+                        version.getOrNull(2)?.toInt()?.and(0xFF) != 0x01) {
+                        attempts += "Interface ${usbInterface.id}: relatório de versão 0x0B não validado."
                         continue
                     }
 
@@ -167,11 +166,14 @@ object X11UsbController {
                 .sortedBy { if (it.id == 2) 0 else 1 }
 
             for (usbInterface in interfaces) {
-                if (!connection.claimInterface(usbInterface, true)) continue
+                if (!connection.claimInterface(usbInterface, false)) continue
                 try {
-                    if (!readModelEvent(connection, usbInterface)) continue
+                    // Não ler interrupt-IN durante a configuração: preservar o
+                    // fluxo de entrada que mantém o mouse funcional no Android.
                     val version = readFeature(connection, usbInterface, 0x0B, 0)
-                    if (version == null || version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08) continue
+                    if (version == null ||
+                        version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
+                        version.getOrNull(2)?.toInt()?.and(0xFF) != 0x01) continue
 
                     val reportId = report[0].toInt() and 0xFF
                     if (!setFeature(connection, usbInterface, reportId, report)) {
@@ -205,31 +207,6 @@ object X11UsbController {
         } finally {
             connection.close()
         }
-    }
-
-    private fun readModelEvent(
-        connection: UsbDeviceConnection,
-        usbInterface: UsbInterface
-    ): Boolean {
-        val inputEndpoints = (0 until usbInterface.endpointCount)
-            .map { usbInterface.getEndpoint(it) }
-            .filter {
-                it.direction == UsbConstants.USB_DIR_IN &&
-                    it.type == UsbConstants.USB_ENDPOINT_XFER_INT
-            }
-        for (endpoint in inputEndpoints) {
-            val buffer = ByteArray(maxOf(endpoint.maxPacketSize, 16))
-            val deadline = System.currentTimeMillis() + 2500L
-            while (System.currentTimeMillis() < deadline) {
-                val count = connection.bulkTransfer(endpoint, buffer, buffer.size, 250)
-                if (count >= 3 &&
-                    (buffer[0].toInt() and 0xFF) == 0x03 &&
-                    (buffer[1].toInt() and 0xFF) == 0x55) {
-                    return true
-                }
-            }
-        }
-        return false
     }
 
     private fun readFeature(
