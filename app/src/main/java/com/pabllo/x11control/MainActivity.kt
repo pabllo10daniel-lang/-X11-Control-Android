@@ -66,6 +66,8 @@ class MainActivity : ComponentActivity() {
     private var busy by mutableStateOf(false)
     private var batteryPercent by mutableIntStateOf(-1)
     private var batteryCharging by mutableStateOf(false)
+    private var batteryLastFrame by mutableStateOf("Aguardando pacote de bateria.")
+    private var batteryInterfaceId by mutableIntStateOf(-1)
     private var hzTestActive by mutableStateOf(false)
     private var detectedHz by mutableIntStateOf(0)
     private var hzSamples by mutableIntStateOf(0)
@@ -155,6 +157,7 @@ class MainActivity : ComponentActivity() {
                     if (showSplash) X11Splash() else X11Dashboard(
                         status = status, details = details, busy = busy,
                         batteryPercent = batteryPercent, batteryCharging = batteryCharging,
+                        batteryLastFrame = batteryLastFrame, batteryInterfaceId = batteryInterfaceId,
                         hzTestActive = hzTestActive, detectedHz = detectedHz, hzSamples = hzSamples,
                         onToggleHzTest = { resetHzTest(!hzTestActive) },
                         onScan = ::scanForReceiver, onAdvancedDiagnostic = ::runAdvancedDiagnostic,
@@ -291,6 +294,8 @@ class MainActivity : ComponentActivity() {
         stopBatteryRead = false
         batteryPercent = -1
         batteryCharging = false
+        batteryLastFrame = "Aguardando pacote de bateria."
+        batteryInterfaceId = -1
         batteryThread = Thread {
             val connection = usbManager.openDevice(device) ?: return@Thread
             val hid = (0 until device.interfaceCount).map { device.getInterface(it) }
@@ -310,7 +315,13 @@ class MainActivity : ComponentActivity() {
                         if (event != null) {
                             lastValidEventAt = android.os.SystemClock.elapsedRealtime()
                             staleStateCleared = false
-                            runOnUiThread { batteryPercent = event.first; batteryCharging = event.second }
+                            val rawFrame = packet.copyOf(count).joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
+                            runOnUiThread {
+                                batteryPercent = event.first
+                                batteryCharging = event.second
+                                batteryLastFrame = rawFrame
+                                batteryInterfaceId = hid.id
+                            }
                         }
                     }
                     // A bateria só permanece visível enquanto houver evento válido recente.
@@ -319,7 +330,7 @@ class MainActivity : ComponentActivity() {
                     if (!staleStateCleared && lastValidEventAt != 0L &&
                         android.os.SystemClock.elapsedRealtime() - lastValidEventAt > 60_000L) {
                         staleStateCleared = true
-                        runOnUiThread { batteryPercent = -1; batteryCharging = false }
+                        runOnUiThread { batteryPercent = -1; batteryCharging = false; batteryLastFrame = "Sem pacote válido há mais de 60 s." }
                     }
                 }
             } finally {
@@ -375,6 +386,8 @@ private fun X11Dashboard(
     busy: Boolean,
     batteryPercent: Int,
     batteryCharging: Boolean,
+    batteryLastFrame: String,
+    batteryInterfaceId: Int,
     hzTestActive: Boolean,
     detectedHz: Int,
     hzSamples: Int,
@@ -435,7 +448,7 @@ private fun X11Dashboard(
                         Text("ENERGIA DO DISPOSITIVO", color = Color(0xFFFF666B), style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
                         Text("Bateria X11", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     }
-                    Text(if (batteryPercent >= 0 && batteryCharging) "⚡ CARREGANDO" else if (batteryPercent >= 0) "● ATUALIZADO" else "○ SEM SINAL", color = if (batteryPercent >= 0) Color(0xFFFF666B) else Color(0xFFFFC078), style = MaterialTheme.typography.labelSmall)
+                    Text(if (batteryPercent >= 0 && batteryCharging) "⚡ CARREGANDO" else if (batteryPercent >= 0) "● SINAL RECEBIDO" else "○ SEM SINAL", color = if (batteryPercent >= 0) Color(0xFFFF666B) else Color(0xFFFFC078), style = MaterialTheme.typography.labelSmall)
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(112.dp)) {
@@ -465,7 +478,7 @@ private fun X11Dashboard(
                             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
                         )
                         Text(
-                            if (batteryPercent >= 0) "Nível informado diretamente pelo receptor do mouse." else "Conecte o receptor 2.4 GHz e movimente o mouse para receber os dados.",
+                            if (batteryPercent >= 0) "Percentual recebido no pacote do receptor; confira o pacote bruto abaixo." else "Aguardando um pacote de bateria válido do receptor 2.4 GHz.",
                             color = Color(0xFFC2B0B2),
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -473,8 +486,11 @@ private fun X11Dashboard(
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF63383E)))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("PACOTE BRUTO: $batteryLastFrame", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.bodySmall)
+                    Text(if (batteryInterfaceId >= 0) "Interface USB de leitura: $batteryInterfaceId" else "Interface USB: ainda não identificada", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.bodySmall)
+                    Text("A bateria só é exibida quando chega um pacote válido; ausência de sinal não será convertida em 100%.", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.bodySmall)
                     Text("MONITORAMENTO DE ENERGIA", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
-                    Text(if (batteryPercent >= 0) "DADO RECENTE" else "SEM DADO RECENTE", color = if (batteryPercent >= 0) Color(0xFFFF666B) else Color(0xFFFFC078), style = MaterialTheme.typography.labelSmall)
+                    Text(if (batteryPercent >= 0) "DADO RECEBIDO" else "SEM DADO", color = if (batteryPercent >= 0) Color(0xFFFF666B) else Color(0xFFFFC078), style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -491,7 +507,7 @@ private fun X11Dashboard(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column {
                         Text("DESEMPENHO DO SENSOR", color = Color(0xFFFF666B), style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
-                        Text("Leitor de polling rate", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        Text("Eventos de movimento entregues pelo Android", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     }
                     Text(if (hzTestActive) "● AO VIVO" else "○ PAUSADO", color = if (hzTestActive) Color(0xFFFF666B) else Color(0xFFC2B0B2), style = MaterialTheme.typography.labelSmall)
                 }
@@ -506,19 +522,19 @@ private fun X11Dashboard(
                         )
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(if (hzTestActive && detectedHz > 0) "$detectedHz" else "---", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Black)
-                            Text("Hz", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                            Text("evt/s", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                         }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(if (!hzTestActive) "Teste em espera" else if (detectedHz > 0) "Sinal de movimento detectado" else "Movimente o mouse", color = Color(0xFFFF666B), style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                         Text("Amostras recebidas: $hzSamples", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.bodySmall)
-                        Text("Leitura dos eventos de mouse entregues pelo Android.", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.bodySmall)
+                        Text("Isto NÃO mede o polling USB real. Serve apenas como estimativa dos eventos de movimento que o Android entrega.", color = Color(0xFFC2B0B2), style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Button(onClick = onToggleHzTest, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (hzTestActive) "Parar teste" else "Iniciar teste de Hz")
+                    Text(if (hzTestActive) "Parar teste" else "Iniciar teste de movimento")
                 }
-                Text("A leitura pode variar conforme o Android, o receptor e o modo DeX; não representa uma medição USB laboratorial.", color = Color(0xFFAA9699), style = MaterialTheme.typography.labelSmall)
+                Text("Para confirmar o polling configurado, use Aplicar 125/250/500/1000 Hz: o app aguarda ACK e relê o relatório 0x06. O número acima não confirma a taxa USB.", color = Color(0xFFAA9699), style = MaterialTheme.typography.labelSmall)
             }
         }
 
@@ -574,11 +590,12 @@ private fun X11Dashboard(
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Desempenho", style = MaterialTheme.typography.titleMedium)
-                Text("Polling rate")
+                Text("Polling rate (configuração do mouse)")
                 Button(onClick = { onApplyPolling(125) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 125 Hz") }
                 Button(onClick = { onApplyPolling(250) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 250 Hz") }
                 Button(onClick = { onApplyPolling(500) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 500 Hz") }
                 Button(onClick = { onApplyPolling(1000) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 1000 Hz") }
+                Text("A confirmação aparece no resultado: ACK recebido + leitura do relatório 0x06 igual ao valor enviado.", style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
                 Text("Seis estágios de DPI", style = MaterialTheme.typography.titleSmall)
                 Text("Selecione qual estágio ficará ativo no mouse:", style = MaterialTheme.typography.bodySmall)
