@@ -292,47 +292,13 @@ class MainActivity : ComponentActivity() {
         batteryThread = null
     }
 
+    // Monitoring is disabled until a passive battery-report path is confirmed.
+    // Claiming HID interface 2 steals input from Android's mouse driver.
     private fun startBatteryMonitor(device: UsbDevice) {
-        if (device.productId != X11UsbController.PID_RECEIVER) return
-        stopBatteryRead = false
         batteryPercent = -1
         batteryCharging = false
-        batteryThread = Thread {
-            val connection = usbManager.openDevice(device) ?: return@Thread
-            val hid = (0 until device.interfaceCount).map { device.getInterface(it) }
-                .firstOrNull { it.id == 2 && it.interfaceClass == UsbConstants.USB_CLASS_HID }
-            if (hid == null || !connection.claimInterface(hid, true)) { connection.close(); return@Thread }
-            try {
-                val endpoint = (0 until hid.endpointCount).map { hid.getEndpoint(it) }
-                    .firstOrNull { it.direction == UsbConstants.USB_DIR_IN && it.type == UsbConstants.USB_ENDPOINT_XFER_INT }
-                    ?: return@Thread
-                val packet = ByteArray(endpoint.maxPacketSize)
-                var lastValidEventAt = 0L
-                var staleStateCleared = false
-                while (!stopBatteryRead && !Thread.currentThread().isInterrupted) {
-                    val count = connection.bulkTransfer(endpoint, packet, packet.size, 2500)
-                    if (count >= 5) {
-                        val event = X11Protocol.parseBatteryEvent(packet.copyOf(count))
-                        if (event != null) {
-                            lastValidEventAt = android.os.SystemClock.elapsedRealtime()
-                            staleStateCleared = false
-                            runOnUiThread { batteryPercent = event.first; batteryCharging = event.second }
-                        }
-                    }
-                    // A bateria só permanece visível enquanto houver evento válido recente.
-                    // O receptor pode enviar relatórios de bateria de forma esparsa; após 60 s
-                    // sem evento, removemos o valor antigo em vez de apresentá-lo como atual.
-                    if (!staleStateCleared && lastValidEventAt != 0L &&
-                        android.os.SystemClock.elapsedRealtime() - lastValidEventAt > 60_000L) {
-                        staleStateCleared = true
-                        runOnUiThread { batteryPercent = -1; batteryCharging = false }
-                    }
-                }
-            } finally {
-                try { connection.releaseInterface(hid) } catch (_: Exception) {}
-                connection.close()
-            }
-        }.apply { name = "X11-Battery-Monitor"; isDaemon = true; start() }
+        stopBatteryRead = true
+        batteryThread = null
     }
 
     override fun onDestroy() {
