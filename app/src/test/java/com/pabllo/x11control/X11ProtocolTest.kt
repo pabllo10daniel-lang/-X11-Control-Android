@@ -108,6 +108,33 @@ class X11ProtocolTest {
     }
 
     @Test
+    fun dpiReportAcceptsOnlyProtocolStepSizesAtTheBoundaries() {
+        val colors = List(6) { intArrayOf(0, 0, 0) }
+        val valid = X11Protocol.dpiReport(
+            listOf(50, 10000, 10100, 22000, 500, 1600),
+            activeStage = 1,
+            angleSnap = false,
+            rippleControl = false,
+            stageColors = colors
+        )
+        assertEquals(56, valid.size)
+
+        val rejectsInvalidStep = try {
+            X11Protocol.dpiReport(
+                listOf(75, 10000, 10100, 22000, 500, 1600),
+                activeStage = 1,
+                angleSnap = false,
+                rippleControl = false,
+                stageColors = colors
+            )
+            false
+        } catch (_: IllegalArgumentException) {
+            true
+        }
+        assertTrue(rejectsInvalidStep)
+    }
+
+    @Test
     fun invalidPollingRateIsRejected() {
         val rejected = try {
             X11Protocol.pollingReport(2000)
