@@ -258,6 +258,20 @@ object X11UsbController {
             val input = (0 until item.endpointCount).map { item.getEndpoint(it) }
                 .firstOrNull { it.direction == UsbConstants.USB_DIR_IN && it.type == UsbConstants.USB_ENDPOINT_XFER_INT }
             val reportBuffer = ByteArray(maxOf(8, input?.maxPacketSize ?: 8))
+            // Read the HID report descriptor without claiming the interface.
+            // This tells us whether Input report ID 0x03 is actually declared.
+            val descriptorBuffer = ByteArray(512)
+            val descriptorCount = connection.controlTransfer(
+                0x81, 0x06, 0x2200, item.id, descriptorBuffer, descriptorBuffer.size, 1200
+            )
+            val descriptor = if (descriptorCount > 0) descriptorBuffer.copyOf(descriptorCount) else byteArrayOf()
+            val declaresReport03 = descriptor.indices.any { index ->
+                index + 1 < descriptor.size &&
+                    (descriptor[index].toInt() and 0xFF) == 0x85 &&
+                    (descriptor[index + 1].toInt() and 0xFF) == 0x03
+            }
+            val descriptorInfo = "GET_DESCRIPTOR Report retornou $descriptorCount bytes; Input Report ID 0x03 declarado: $declaresReport03."
+
             // HID class GET_REPORT: Input (0x01), report ID 0x03, interface 2.
             // EP0 does not take ownership of the interrupt-IN stream used by Android.
             val controlCount = connection.controlTransfer(
@@ -281,7 +295,7 @@ object X11UsbController {
                 val controlInfo = if (controlCount > 0) {
                     "GET_REPORT(Input, ID 0x03) respondeu $controlCount bytes ($lastFrame), mas o pacote não correspondeu ao formato de bateria esperado."
                 } else {
-                    "GET_REPORT(Input, ID 0x03) no endpoint de controle retornou $controlCount."
+                    "$descriptorInfo GET_REPORT(Input, ID 0x03) no endpoint de controle retornou $controlCount."
                 }
                 return BatteryReadResult(
                     "Interface HID de eventos encontrada; leitura de bateria ainda bloqueada.",
