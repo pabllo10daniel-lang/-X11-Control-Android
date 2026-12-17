@@ -21,11 +21,8 @@ android {
         applicationId = "com.pabllo.x11control"
         minSdk = 26
         targetSdk = 35
-        versionCode = 32
-        versionName = "0.2.22" // USB stability recovery; battery capture removed
-    }
-
-    signingConfigs {
+        versionCode = 33
+        versionName = "0.2.23" // USB permission flow fixningConfigs {
         if (hasReleaseSigning) {
             create("release") {
                 storeFile = file(signingStoreFile!!)
