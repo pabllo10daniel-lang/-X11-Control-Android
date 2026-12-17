@@ -21,8 +21,8 @@ android {
         applicationId = "com.pabllo.x11control"
         minSdk = 26
         targetSdk = 35
-        versionCode = 31
-        versionName = "0.2.21" // Battery event listener build
+        versionCode = 32
+        versionName = "0.2.22" // USB stability recovery; battery capture removed
     }
 
     signingConfigs {
