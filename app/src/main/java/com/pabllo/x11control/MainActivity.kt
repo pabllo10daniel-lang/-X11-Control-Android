@@ -133,10 +133,6 @@ class MainActivity : ComponentActivity() {
         scanForReceiver()
     }
 
-    override fun onResume() {
-        super.onResume()
-        scanForReceiver()
-    }
 
     private fun scanForReceiver() {
         val devices = usbManager.deviceList.values.toList()
@@ -238,7 +234,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun inspectDevice(device: UsbDevice) {
-        if (busy) return
+        // busy também representa a espera pela autorização USB. Quando o Android
+        // concede a permissão, a inspeção precisa continuar mesmo com busy=true.
         busy = true
         status = "Receptor reconhecido. Lendo identificação e configurações..."
         Thread {
