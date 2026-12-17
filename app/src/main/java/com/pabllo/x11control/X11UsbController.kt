@@ -224,65 +224,80 @@ object X11UsbController {
         return applyAndVerify(manager, device, report)
     }
 
-    private fun applyAndVerify(
-        manager: UsbManager,
-        device: UsbDevice,
-        report: ByteArray
-    ): UsbInspectionResult {
+    private fun applyAndVerify(manager: UsbManager, device: UsbDevice, report: ByteArray): UsbInspectionResult {
+        if (device.vendorId != VID || device.productId != PID_RECEIVER)
+            return UsbInspectionResult("Gravação bloqueada.", "A confirmação por ACK está habilitada somente para o receptor 2.4 GHz 1D57:FA60.")
         val connection = manager.openDevice(device)
-            ?: return UsbInspectionResult("Não foi possível abrir o dispositivo USB.", "Confira a permissão USB do Android.")
+            ?: return UsbInspectionResult("Não foi possível abrir o dispositivo USB.", "Confira a permissão USB.")
+        val item = (0 until device.interfaceCount).map { device.getInterface(it) }
+            .firstOrNull { it.id == 2 && it.interfaceClass == UsbConstants.USB_CLASS_HID }
+            ?: run { connection.close(); return UsbInspectionResult("Interface HID 2 não encontrada.", describeInterfaces(device)) }
         try {
-            val interfaces = (0 until device.interfaceCount)
-                .map { device.getInterface(it) }
-                .filter { it.interfaceClass == UsbConstants.USB_CLASS_HID }
-                .sortedBy { if (it.id == 2) 0 else 1 }
-
-            val attempts = mutableListOf<String>()
-            for (usbInterface in interfaces) {
-                // Testar todas as interfaces HID sem reivindicá-las. O handshake
-                // 0xA0/0x0B é somente leitura e não altera DPI ou iluminação.
-                val version = readFeature(connection, usbInterface, 0x0B, 0)
-                if (version == null ||
-                    version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
-                    version.getOrNull(2)?.toInt()?.and(0xFF) != 0x55) {
-                    attempts += "Interface ${usbInterface.id} (classe ${usbInterface.interfaceClass}, subclasse ${usbInterface.interfaceSubclass}): $lastTransportDiagnostic"
-                    continue
+            if (!connection.claimInterface(item, true))
+                return UsbInspectionResult("Não foi possível reservar a interface HID 2.", "Nenhuma configuração foi enviada.")
+            try {
+                val version = readFeature(connection, item, 0x0B, 0)
+                if (version == null || version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
+                    version.getOrNull(2)?.toInt()?.and(0xFF) != 0x55)
+                    return UsbInspectionResult("Identificação X11 não confirmada.", "Gravação bloqueada. $lastTransportDiagnostic")
+                val input = (0 until item.endpointCount).map { item.getEndpoint(it) }
+                    .firstOrNull { it.direction == UsbConstants.USB_DIR_IN && it.type == UsbConstants.USB_ENDPOINT_XFER_INT }
+                    ?: return UsbInspectionResult("Endpoint interrupt-IN não encontrado.", "Nenhuma configuração foi enviada.")
+                val reportId = report[0].toInt() and 0xFF
+                val ack = sendFeatureUntilAck(connection, item, input, reportId, report)
+                if (!ack.success) return UsbInspectionResult("O receptor não confirmou a alteração.", ack.details)
+                val actual = readFeature(connection, item, reportId, 1)
+                    ?: return UsbInspectionResult("ACK recebido, mas a releitura falhou.", lastTransportDiagnostic)
+                val matches = when (reportId) {
+                    0x06 -> actual.getOrNull(3) == report.getOrNull(3)
+                    0x05 -> actual.copyOfRange(3, 11).contentEquals(report.copyOfRange(3, 11))
+                    0x04 -> actual.copyOfRange(3, 52).contentEquals(report.copyOfRange(3, 52))
+                    else -> false
                 }
-
-                    val reportId = report[0].toInt() and 0xFF
-                    if (!setFeature(connection, usbInterface, reportId, report)) {
-                        return UsbInspectionResult("O Android não conseguiu enviar o comando USB.", "A transferência HID foi recusada.")
-                    }
-
-                    val actual = readFeature(connection, usbInterface, reportId, 1)
-                        ?: return UsbInspectionResult("Comando enviado, mas não foi possível reler a configuração.", "O receptor não respondeu à leitura de confirmação.")
-                    val matches = when (reportId) {
-                        0x06 -> actual.getOrNull(3) == report.getOrNull(3)
-                        0x05 -> actual.copyOfRange(3, 11).contentEquals(report.copyOfRange(3, 11))
-                        0x04 -> actual.copyOfRange(3, 52).contentEquals(report.copyOfRange(3, 52))
-                        else -> false
-                    }
-                    val name = when (reportId) {
-                        0x04 -> "DPI, Angle Snap e Ripple Control"
-                        0x05 -> "iluminação e debounce"
-                        0x06 -> "polling rate"
-                        else -> "configuração"
-                    }
-                return if (matches) {
-                    UsbInspectionResult("Configuração aplicada e confirmada por leitura.", "$name foi relido do X11 e corresponde ao valor enviado.")
-                } else {
-                    UsbInspectionResult("O comando foi enviado, mas a leitura não correspondeu.", "A alteração não foi confirmada. O aplicativo não repetiu o comando.")
+                val name = when (reportId) {
+                    0x04 -> "DPI, Angle Snap e Ripple Control"
+                    0x05 -> "iluminação e debounce"
+                    0x06 -> "polling rate"
+                    else -> "configuração"
                 }
+                return if (matches) UsbInspectionResult("Configuração aplicada e confirmada.", "$name: ACK recebido e leitura corresponde ao valor enviado.")
+                else UsbInspectionResult("ACK recebido, mas a leitura não corresponde.", "$name não foi confirmado por leitura.")
+            } finally { connection.releaseInterface(item) }
+        } finally { connection.close() }
+    }
+
+    private data class AckResult(val success: Boolean, val details: String)
+
+    // Receptor 2.4 GHz: repetir SET_FEATURE a cada 500 ms, até 10 vezes,
+    // aguardando o input report 03 55 50 <status> antes de reler a configuração.
+    private fun sendFeatureUntilAck(
+        connection: UsbDeviceConnection,
+        usbInterface: UsbInterface,
+        input: android.hardware.usb.UsbEndpoint,
+        reportId: Int,
+        report: ByteArray
+    ): AckResult {
+        val packet = ByteArray(maxOf(input.maxPacketSize, 8))
+        var lastRead = "nenhuma resposta de confirmação recebida"
+        repeat(10) { attempt ->
+            if (!setFeature(connection, usbInterface, reportId, report)) {
+                lastRead = "SET_FEATURE retornou $lastSetTransfer bytes; esperado ${report.size}."
+                return@repeat
             }
-            return UsbInspectionResult(
-                "O dispositivo não foi identificado como Attack Shark X11.",
-                "A gravação foi bloqueada porque o model ID 0x55 não foi confirmado.\n\nInterfaces HID testadas: " +
-                    interfaces.joinToString { it.id.toString() } +
-                    "\n\nDiagnóstico por interface:\n" + attempts.joinToString("\n")
-            )
-        } finally {
-            connection.close()
+            val count = connection.bulkTransfer(input, packet, packet.size, 500)
+            if (count >= 4) {
+                val bytes = packet.copyOf(count)
+                if ((bytes[0].toInt() and 0xFF) == 0x03 &&
+                    (bytes[1].toInt() and 0xFF) == 0x55 &&
+                    (bytes[2].toInt() and 0xFF) == 0x50) {
+                    val status = bytes[3].toInt() and 0xFF
+                    return if (status == 0) AckResult(true, "ACK 03 55 50 00 na tentativa ${attempt + 1}/10.")
+                    else AckResult(false, "O X11 respondeu ACK com status 0x%02X.".format(status))
+                }
+                lastRead = "Relatório IN recebido, mas não era ACK."
+            } else lastRead = "Nenhum pacote IN recebido em 500 ms."
         }
+        return AckResult(false, "10 tentativas concluídas. $lastRead")
     }
 
     private fun readFeature(
