@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
-import android.hardware.usb.UsbConstants
 import android.view.MotionEvent
 import android.os.Build
 import android.os.Bundle
@@ -66,15 +65,13 @@ class MainActivity : ComponentActivity() {
     private var busy by mutableStateOf(false)
     private var batteryPercent by mutableIntStateOf(-1)
     private var batteryCharging by mutableStateOf(false)
-    private var batteryLastFrame by mutableStateOf("Aguardando pacote de bateria.")
+    private var batteryLastFrame by mutableStateOf("Leitura automática pausada para preservar a comunicação USB.")
     private var batteryInterfaceId by mutableIntStateOf(-1)
     private var hzTestActive by mutableStateOf(false)
     private var detectedHz by mutableIntStateOf(0)
     private var hzSamples by mutableIntStateOf(0)
     private val hzTimestamps = java.util.ArrayDeque<Long>()
     private var lastHzUiUpdate = 0L
-    @Volatile private var stopBatteryRead = false
-    private var batteryThread: Thread? = null
 
     private val permissionAction by lazy { "$packageName.USB_PERMISSION" }
     private val permissionReceiver = object : BroadcastReceiver() {
@@ -218,18 +215,24 @@ class MainActivity : ComponentActivity() {
             scanForReceiver()
             return
         }
+        if (busy) return
         busy = true
         status = "Enviando configuração e verificando a resposta do mouse..."
-        stopBatteryMonitor()
         Thread {
-            val result = action(device)
+            val result = try {
+                action(device)
+            } catch (error: Exception) {
+                UsbInspectionResult(
+                    "Falha ao comunicar com o X11.",
+                    error.message ?: error.javaClass.simpleName
+                )
+            }
             runOnUiThread {
                 status = result.status
                 details = result.details
                 busy = false
-                startBatteryMonitor(device)
             }
-        }.start()
+        }.apply { name = "X11-Usb-Command"; isDaemon = true; start() }
     }
 
     private fun runAdvancedDiagnostic() {
@@ -263,80 +266,27 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun inspectDevice(device: UsbDevice) {
-        stopBatteryMonitor()
+        if (busy) return
         busy = true
         status = "Receptor reconhecido. Lendo identificação e configurações..."
         Thread {
-            val result = X11UsbController.inspect(usbManager, device)
+            val result = try {
+                X11UsbController.inspect(usbManager, device)
+            } catch (error: Exception) {
+                UsbInspectionResult(
+                    "Falha ao ler o receptor X11.",
+                    error.message ?: error.javaClass.simpleName
+                )
+            }
             runOnUiThread {
                 status = result.status
                 details = result.details
                 busy = false
-                startBatteryMonitor(device)
             }
-        }.start()
-    }
-
-    private fun stopBatteryMonitor() {
-        stopBatteryRead = true
-        batteryThread?.interrupt()
-        try { batteryThread?.join(2800) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
-        batteryThread = null
-    }
-
-    private fun startBatteryMonitor(device: UsbDevice) {
-        if (device.productId != X11UsbController.PID_RECEIVER) return
-        stopBatteryRead = false
-        batteryPercent = -1
-        batteryCharging = false
-        batteryLastFrame = "Aguardando pacote de bateria."
-        batteryInterfaceId = -1
-        batteryThread = Thread {
-            val connection = usbManager.openDevice(device) ?: return@Thread
-            val hid = (0 until device.interfaceCount).map { device.getInterface(it) }
-                .firstOrNull { it.id == 2 && it.interfaceClass == UsbConstants.USB_CLASS_HID }
-            if (hid == null || !connection.claimInterface(hid, true)) { connection.close(); return@Thread }
-            try {
-                val endpoint = (0 until hid.endpointCount).map { hid.getEndpoint(it) }
-                    .firstOrNull { it.direction == UsbConstants.USB_DIR_IN && it.type == UsbConstants.USB_ENDPOINT_XFER_INT }
-                    ?: return@Thread
-                val packet = ByteArray(endpoint.maxPacketSize)
-                var lastValidEventAt = 0L
-                var staleStateCleared = false
-                while (!stopBatteryRead && !Thread.currentThread().isInterrupted) {
-                    val count = connection.bulkTransfer(endpoint, packet, packet.size, 2500)
-                    if (count >= 5) {
-                        val event = X11Protocol.parseBatteryEvent(packet.copyOf(count))
-                        if (event != null) {
-                            lastValidEventAt = android.os.SystemClock.elapsedRealtime()
-                            staleStateCleared = false
-                            val rawFrame = packet.copyOf(count).joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
-                            runOnUiThread {
-                                batteryPercent = event.first
-                                batteryCharging = event.second
-                                batteryLastFrame = rawFrame
-                                batteryInterfaceId = hid.id
-                            }
-                        }
-                    }
-                    // A bateria só permanece visível enquanto houver evento válido recente.
-                    // O receptor pode enviar relatórios de bateria de forma esparsa; após 60 s
-                    // sem evento, removemos o valor antigo em vez de apresentá-lo como atual.
-                    if (!staleStateCleared && lastValidEventAt != 0L &&
-                        android.os.SystemClock.elapsedRealtime() - lastValidEventAt > 60_000L) {
-                        staleStateCleared = true
-                        runOnUiThread { batteryPercent = -1; batteryCharging = false; batteryLastFrame = "Sem pacote válido há mais de 60 s." }
-                    }
-                }
-            } finally {
-                try { connection.releaseInterface(hid) } catch (_: Exception) {}
-                connection.close()
-            }
-        }.apply { name = "X11-Battery-Monitor"; isDaemon = true; start() }
+        }.apply { name = "X11-Usb-Inspect"; isDaemon = true; start() }
     }
 
     override fun onDestroy() {
-        stopBatteryMonitor()
         try {
             unregisterReceiver(permissionReceiver)
         } catch (_: IllegalArgumentException) {
