@@ -45,7 +45,7 @@ object X11UsbController {
                 val version = readFeature(connection, usbInterface, 0x0B, 0)
                 if (version == null ||
                     version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
-                    version.getOrNull(2)?.toInt()?.and(0xFF) != 0x01) {
+                    version.getOrNull(2)?.toInt()?.and(0xFF) != 0x55) {
                     attempts += "Interface ${usbInterface.id}: relatório 0x0B não validou. $lastTransportDiagnostic"
                     continue
                 }
@@ -142,7 +142,7 @@ object X11UsbController {
                         "%02X".format(it.toInt() and 0xFF)
                     })
                     val valid = version.getOrNull(1)?.toInt()?.and(0xFF) == 0x08 &&
-                        version.getOrNull(2)?.toInt()?.and(0xFF) == 0x01
+                        version.getOrNull(2)?.toInt()?.and(0xFF) == 0x55
                     output.appendLine("Identificação X11 válida: $valid")
                 } else {
                     output.appendLine("Relatório 0x0B não respondeu: $lastTransportDiagnostic")
@@ -228,7 +228,7 @@ object X11UsbController {
                 val version = readFeature(connection, usbInterface, 0x0B, 0)
                 if (version == null ||
                     version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
-                    version.getOrNull(2)?.toInt()?.and(0xFF) != 0x01) {
+                    version.getOrNull(2)?.toInt()?.and(0xFF) != 0x55) {
                     attempts += "Interface ${usbInterface.id} (classe ${usbInterface.interfaceClass}, subclasse ${usbInterface.interfaceSubclass}): $lastTransportDiagnostic"
                     continue
                 }
