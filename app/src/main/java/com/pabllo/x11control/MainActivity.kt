@@ -396,8 +396,14 @@ private fun X11Dashboard(
                     (1..6).forEach { stage ->
                         FilterChip(
                             selected = activeDpiStage == stage,
-                            onClick = { activeDpiStage = stage },
-                            enabled = !busy,
+                            onClick = {
+                                activeDpiStage = stage
+                                val parsedStages = dpiValues.map { it.toIntOrNull() }
+                                if (parsedStages.all { it != null && it in 50..22000 }) {
+                                    onApplyDpi(parsedStages.filterNotNull(), stage, angleSnap, rippleControl)
+                                }
+                            },
+                            enabled = !busy && dpiValues.all { value -> value.toIntOrNull()?.let { it in 50..22000 } == true },
                             label = { Text("${stage}") }
                         )
                     }
