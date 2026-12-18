@@ -25,3 +25,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Bundled display fonts
+
+- Bowlby One SC — Copyright (c) 2011 Vernon Adams. SIL Open Font License 1.1. License: `licenses/OFL-Bowlby-One-SC.txt`.
+- Permanent Marker — Copyright (c) 2010 Font Diner, Inc. Apache License 2.0. License: `licenses/Apache-2.0-Permanent-Marker.txt`.
