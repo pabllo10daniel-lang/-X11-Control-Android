@@ -1178,34 +1178,45 @@ private fun BatteryPanel(percent: Int, charging: Boolean, reading: Boolean, onRe
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF202A2D)),
-        shape = RoundedCornerShape(14.dp)
+        shape = RoundedCornerShape(12.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 9.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("BATERIA DO MOUSE", color = Color(0xFFE8F0F1), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = .8.sp, modifier = Modifier.weight(1f))
-                Text(if (valid) "$percent%" else "--%", color = Color.White, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                androidx.compose.material3.TextButton(
-                    onClick = onRead,
-                    enabled = !reading && !busy,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                ) {
-                    Text(if (reading) "LENDO…" else "ATUALIZAR", color = Color(0xFFFF777E), fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            Canvas(Modifier.size(width = 38.dp, height = 22.dp)) {
+                val left = 1.dp.toPx()
+                val top = 2.dp.toPx()
+                val bodyWidth = size.width * .82f
+                val bodyHeight = size.height - 4.dp.toPx()
+                drawRoundRect(
+                    color = Color(0xFF718187),
+                    topLeft = androidx.compose.ui.geometry.Offset(left, top),
+                    size = androidx.compose.ui.geometry.Size(bodyWidth, bodyHeight),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())
+                )
+                drawRoundRect(
+                    color = Color(0xFF718187),
+                    topLeft = androidx.compose.ui.geometry.Offset(size.width * .86f, size.height * .34f),
+                    size = androidx.compose.ui.geometry.Size(size.width * .10f, size.height * .32f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx())
+                )
+                if (valid && animatedLevel > 0f) {
+                    drawRoundRect(
+                        color = accent,
+                        topLeft = androidx.compose.ui.geometry.Offset(left + 2.dp.toPx(), top + 2.dp.toPx()),
+                        size = androidx.compose.ui.geometry.Size((bodyWidth - 4.dp.toPx()).coerceAtLeast(0f) * animatedLevel, (bodyHeight - 4.dp.toPx()).coerceAtLeast(0f)),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx())
+                    )
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Canvas(Modifier.size(width = 34.dp, height = 18.dp)) {
-                    val left = 1.dp.toPx()
-                    val top = 2.dp.toPx()
-                    val bodyWidth = size.width * .82f
-                    val bodyHeight = size.height - 4.dp.toPx()
-                    drawRoundRect(Color(0xFF718187), androidx.compose.ui.geometry.Offset(left, top), androidx.compose.ui.geometry.Size(bodyWidth, bodyHeight), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
-                    drawRoundRect(Color(0xFF718187), androidx.compose.ui.geometry.Offset(size.width * .86f, size.height * .34f), androidx.compose.ui.geometry.Size(size.width * .10f, size.height * .32f), androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx()))
-                    if (valid && animatedLevel > 0f) {
-                        drawRoundRect(accent, androidx.compose.ui.geometry.Offset(left + 2.dp.toPx(), top + 2.dp.toPx()), androidx.compose.ui.geometry.Size((bodyWidth - 4.dp.toPx()).coerceAtLeast(0f) * animatedLevel, (bodyHeight - 4.dp.toPx()).coerceAtLeast(0f)), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
-                    }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("BATERIA", color = Color(0xFFE8F0F1), fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = .8.sp)
+                    Text(if (valid) "$percent%" else "--%", color = Color.White, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    if (charging) Text("⚡", color = Color(0xFF55D69A), fontSize = 11.sp)
                 }
                 Text(
                     when {
@@ -1215,15 +1226,18 @@ private fun BatteryPanel(percent: Int, charging: Boolean, reading: Boolean, onRe
                         else -> "NA BATERIA"
                     },
                     color = accent,
-                    fontSize = 9.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                    letterSpacing = .45.sp,
-                    modifier = Modifier.weight(1f)
+                    fontSize = 8.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    letterSpacing = .35.sp,
+                    maxLines = 1
                 )
-                if (charging) Text("⚡", color = Color(0xFF55D69A), fontSize = 12.sp)
             }
-            Box(Modifier.fillMaxWidth().height(3.dp).background(Color(0xFF354247), RoundedCornerShape(6.dp))) {
-                if (valid) Box(Modifier.fillMaxWidth(animatedLevel).height(3.dp).background(accent, RoundedCornerShape(6.dp)))
+            androidx.compose.material3.TextButton(
+                onClick = onRead,
+                enabled = !reading && !busy,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 5.dp, vertical = 0.dp)
+            ) {
+                Text(if (reading) "LENDO…" else "ATUALIZAR", color = Color(0xFFFF777E), fontSize = 8.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
             }
         }
     }
