@@ -576,7 +576,7 @@ private fun X11Dashboard(
                 Text("ESTÁGIOS DE DPI", color = Color(0xFFE8EEEE), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.2.sp)
                 Text("Arraste a barra para ajustar a DPI. O valor fica sempre visível e é enviado ao soltar.", style = MaterialTheme.typography.bodySmall)
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(376.dp),
+                    modifier = Modifier.fillMaxWidth().height(480.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -589,7 +589,7 @@ private fun X11Dashboard(
                             Text("${index + 1}", color = if (activeDpiStage == index + 1) Color(0xFFFF5962) else Color(0xFF9EACAE), fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                             Text(value.toIntOrNull()?.let { "$it DPI" } ?: "Não identificado", color = if (value.toIntOrNull() != null) Color.White else Color(0xFFFFC36B), fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
                             Box(
-                                modifier = Modifier.width(56.dp).height(300.dp),
+                                modifier = Modifier.width(68.dp).height(400.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Slider(
@@ -599,7 +599,7 @@ private fun X11Dashboard(
                                     valueRange = 50f..22000f,
                                     enabled = !busy && value.toIntOrNull() != null,
                                     steps = 0,
-                                    modifier = Modifier.width(300.dp).height(48.dp).graphicsLayer { rotationZ = -90f }
+                                    modifier = Modifier.width(400.dp).height(56.dp).graphicsLayer { rotationZ = -90f }
                                 )
                             }
                             Box(
@@ -863,7 +863,7 @@ private fun X11Dashboard(
                             valueRange = 50f..22000f,
                             enabled = !busy,
                             steps = 0,
-                            modifier = Modifier.fillMaxWidth().height(64.dp)
+                            modifier = Modifier.fillMaxWidth().height(88.dp)
                         )
                         Text("Arraste para ajustar a DPI", color = Color(0xFF9CA3AF), style = MaterialTheme.typography.bodySmall)
 
