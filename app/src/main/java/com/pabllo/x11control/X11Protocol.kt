@@ -143,11 +143,6 @@ object X11Protocol {
         return report
     }
 
-    fun parseModelEvent(report: ByteArray): Int? {
-        if (report.size < 2 || (report[0].toInt() and 0xFF) != 0x03) return null
-        return report[1].toInt() and 0xFF
-    }
-
     fun parseBatteryEvent(report: ByteArray): Pair<Int, Boolean>? {
         if (report.size < 5 || (report[0].toInt() and 0xFF) != 0x03 ||
             (report[1].toInt() and 0xFF) != 0x55) return null

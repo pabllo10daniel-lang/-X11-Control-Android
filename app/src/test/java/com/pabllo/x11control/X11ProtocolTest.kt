@@ -145,14 +145,6 @@ class X11ProtocolTest {
         assertTrue(rejected)
     }
     @Test
-    fun modelIdentityComesFromInputEventNotVersionReport() {
-        assertEquals(0x55, X11Protocol.parseModelEvent(byteArrayOf(0x03, 0x55, 0x40, 0x01, 0x54)))
-        assertEquals(0x07, X11Protocol.parseModelEvent(byteArrayOf(0x03, 0x07, 0x40, 0x01, 0x54)))
-        assertEquals(null, X11Protocol.parseModelEvent(byteArrayOf(0x0B, 0x08, 0x01, 0x12)))
-        assertEquals(null, X11Protocol.parseModelEvent(byteArrayOf(0x03)))
-    }
-
-    @Test
     fun batteryHeartbeatAcceptsRealX11DischargingAndChargingFrames() {
         assertEquals(42 to false, X11Protocol.parseBatteryEvent(byteArrayOf(0x03, 0x55, 0x40, 0x01, 0x2A)))
         assertEquals(87 to true, X11Protocol.parseBatteryEvent(byteArrayOf(0x03, 0x55, 0x40, 0x03, 0x57)))

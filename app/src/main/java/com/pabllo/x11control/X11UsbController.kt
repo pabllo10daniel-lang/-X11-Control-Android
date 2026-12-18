@@ -36,16 +36,15 @@ object X11UsbController {
                 )
             }
 
-            val settingsInterface = candidates.firstOrNull { it.id == 2 }
+            val usbInterface = candidates.firstOrNull { it.id == 2 }
                 ?: return UsbInspectionResult("Interface HID de configurações não encontrada.", describeInterfaces(device))
 
             // O modelo vem do relatório INPUT 0x03 (03 <model> ...), não do
-            // relatório de versão 0x0B. A leitura é passiva; nenhum comando de
-            // configuração é enviado durante a identificação.
-            val modelId = readModelId(connection, settingsInterface)
+            // relatório de versão 0x0B. A leitura é passiva.
+            val modelId = readModelId(connection, usbInterface)
                 ?: return UsbInspectionResult(
                     "Receptor encontrado, mas ainda não chegou um evento para identificar o modelo.",
-                    describeInterfaces(device) + "\n\nAcorde o mouse e tente novamente. $lastTransportDiagnostic"
+                    describeInterfaces(device) + "\n\nAcorde o mouse e tente novamente."
                 )
             if (modelId != 0x55) {
                 return UsbInspectionResult(
@@ -54,65 +53,59 @@ object X11UsbController {
                 )
             }
 
-            val usbInterface = settingsInterface
             val version = readFeature(connection, usbInterface, 0x0B, 0)
-            if (version == null || version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08) {
-                return UsbInspectionResult(
+                ?: return UsbInspectionResult(
                     "X11 identificado, mas a leitura da versão falhou.",
                     "Model ID 0x55 confirmado pelo evento de entrada. $lastTransportDiagnostic"
+                )
+            if (version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08) {
+                return UsbInspectionResult(
+                    "X11 identificado, mas o relatório de versão é inválido.",
+                    "Resposta: " + version.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
                 )
             }
 
             val polling = readFeature(connection, usbInterface, 0x06, 1)
-                    val lighting = readFeature(connection, usbInterface, 0x05, 1)
-                    val dpi = readFeature(connection, usbInterface, 0x04, 1)
+            val lighting = readFeature(connection, usbInterface, 0x05, 1)
+            val dpi = readFeature(connection, usbInterface, 0x04, 1)
 
-                    val pollingHz = when (polling?.getOrNull(3)?.toInt()?.and(0xFF)) {
-                        0x08 -> "125 Hz"
-                        0x04 -> "250 Hz"
-                        0x02 -> "500 Hz"
-                        0x01 -> "1000 Hz"
-                        else -> "não lido"
-                    }
-                    val dpiStages = dpi?.getOrNull(5)?.toInt()?.and(0xFF)
-                    val activeStage = dpi?.getOrNull(24)?.toInt()?.and(0xFF)
-                    val lightMode = lighting?.getOrNull(3)?.toInt()?.and(0xF0)?.ushr(4)
-                    val modeName = when (lightMode) {
-                        0 -> "Desligado"
-                        1 -> "Fixo"
-                        2 -> "Respiração"
-                        3 -> "Neon"
-                        4 -> "Ciclo de cores"
-                        5 -> "DPI fixo"
-                        6 -> "DPI respirando"
-                        else -> "não lido"
-                    }
-
-                    val report = buildString {
-                        appendLine("Modelo confirmado: Attack Shark X11 (ID 0x55)")
-                        appendLine("Firmware reportado: ${version[2].toInt() and 0xFF}.${(version[3].toInt() and 0xFF).toString().padStart(2, '0')}")
-                        appendLine("Interface HID usada: ${usbInterface.id}")
-                        appendLine("Polling rate atual: $pollingHz")
-                        appendLine("Estágios DPI habilitados (máscara): ${dpiStages?.let { "0x%02X".format(it) } ?: "não lido"}")
-                        appendLine("Estágio DPI ativo: ${activeStage ?: "não lido"}")
-                        appendLine("Iluminação: $modeName")
-                        appendLine()
-                        append("Leitura feita sem enviar comandos de alteração.")
-                    }
-                return UsbInspectionResult("X11 identificado e leitura de configurações concluída.", report)
+            val pollingHz = when (polling?.getOrNull(3)?.toInt()?.and(0xFF)) {
+                0x08 -> "125 Hz"
+                0x04 -> "250 Hz"
+                0x02 -> "500 Hz"
+                0x01 -> "1000 Hz"
+                else -> "não lido"
+            }
+            val dpiStages = dpi?.getOrNull(5)?.toInt()?.and(0xFF)
+            val activeStage = dpi?.getOrNull(24)?.toInt()?.and(0xFF)
+            val lightMode = lighting?.getOrNull(3)?.toInt()?.and(0xF0)?.ushr(4)
+            val modeName = when (lightMode) {
+                0 -> "Desligado"
+                1 -> "Fixo"
+                2 -> "Respiração"
+                3 -> "Neon"
+                4 -> "Ciclo de cores"
+                5 -> "DPI fixo"
+                6 -> "DPI respirando"
+                else -> "não lido"
             }
 
-            return UsbInspectionResult(
-                "O USB foi reconhecido, mas o protocolo do X11 não respondeu na interface testada.",
-                describeInterfaces(device) + "\n\n" +
-                    describeHidDescriptors(connection, device) + "\n\n" +
-                    attempts.joinToString("\n")
-            )
+            val report = buildString {
+                appendLine("Modelo confirmado: Attack Shark X11 (ID 0x55)")
+                appendLine("Firmware reportado: ${version[2].toInt() and 0xFF}.${(version[3].toInt() and 0xFF).toString().padStart(2, '0')}")
+                appendLine("Interface HID usada: ${usbInterface.id}")
+                appendLine("Polling rate atual: $pollingHz")
+                appendLine("Estágios DPI habilitados (máscara): ${dpiStages?.let { "0x%02X".format(it) } ?: "não lido"}")
+                appendLine("Estágio DPI ativo: ${activeStage ?: "não lido"}")
+                appendLine("Iluminação: $modeName")
+                appendLine()
+                append("Leitura feita sem enviar comandos de alteração.")
+            }
+            return UsbInspectionResult("X11 identificado; leitura inicial concluída.", report)
         } finally {
             connection.close()
         }
     }
-
 
     fun setPollingRate(manager: UsbManager, device: UsbDevice, hz: Int): UsbInspectionResult {
         val report = try {
