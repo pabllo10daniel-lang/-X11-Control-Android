@@ -14,6 +14,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
@@ -447,10 +449,11 @@ private fun X11Dashboard(
             }
         }
                 }
+                Spacer(Modifier.height(12.dp))
+                BatteryPanel(percent = batteryPercent, charging = batteryCharging, reading = batteryReading, onRead = onReadBattery, busy = busy)
                 Column(Modifier.weight(1.12f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     X11Hero()
                     Spacer(Modifier.height(8.dp))
-                    BatteryPanel(percent = batteryPercent, charging = batteryCharging, reading = batteryReading, onRead = onReadBattery, busy = busy)
                     androidx.compose.material3.Surface(
                         onClick = onScan,
                         enabled = !busy,
@@ -1160,6 +1163,12 @@ private fun X11SplashScreen() {
 @androidx.compose.runtime.Composable
 private fun BatteryPanel(percent: Int, charging: Boolean, reading: Boolean, onRead: () -> Unit, busy: Boolean) {
     val valid = percent in 0..100
+    // Animate the battery fill whenever a fresh receiver reading changes.
+    val animatedLevel by animateFloatAsState(
+        targetValue = if (valid) percent / 100f else 0f,
+        animationSpec = tween(durationMillis = 900),
+        label = "x11BatteryLevel"
+    )
     val accent = when {
         !valid -> Color(0xFF8B98A0)
         percent <= 20 -> Color(0xFFFF626B)
@@ -1181,7 +1190,24 @@ private fun BatteryPanel(percent: Int, charging: Boolean, reading: Boolean, onRe
                     Canvas(Modifier.fillMaxSize()) {
                         drawRoundRect(Color(0xFF718187), topLeft = androidx.compose.ui.geometry.Offset(1.dp.toPx(), 3.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width * .88f, size.height - 6.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
                         drawRoundRect(Color(0xFF718187), topLeft = androidx.compose.ui.geometry.Offset(size.width * .90f, size.height * .34f), size = androidx.compose.ui.geometry.Size(size.width * .08f, size.height * .32f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
-                        if (valid) drawRoundRect(accent, topLeft = androidx.compose.ui.geometry.Offset(4.dp.toPx(), 6.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width * .80f * (percent / 100f), size.height - 12.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+                        if (valid) {
+                            val bodyLeft = 4.dp.toPx()
+                            val bodyTop = 6.dp.toPx()
+                            val bodyWidth = size.width * .80f
+                            val bodyHeight = size.height - 12.dp.toPx()
+                            drawRoundRect(
+                                color = Color(0xFF354247),
+                                topLeft = androidx.compose.ui.geometry.Offset(bodyLeft, bodyTop),
+                                size = androidx.compose.ui.geometry.Size(bodyWidth, bodyHeight),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx())
+                            )
+                            drawRoundRect(
+                                color = accent,
+                                topLeft = androidx.compose.ui.geometry.Offset(bodyLeft, bodyTop),
+                                size = androidx.compose.ui.geometry.Size(bodyWidth * animatedLevel, bodyHeight),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx())
+                            )
+                        }
                     }
                     if (charging) Text("⚡", color = Color.White, fontSize = 12.sp)
                 }
