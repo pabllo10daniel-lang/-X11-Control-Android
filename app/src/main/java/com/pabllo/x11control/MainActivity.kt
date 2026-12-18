@@ -1182,7 +1182,7 @@ private fun X11ProfilesPanel(currentProfile: X11Profile, onLoad: (X11Profile) ->
     Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF191D24)), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("PERFIS LOCAIS", color = Color.White, style = MaterialTheme.typography.titleMedium)
-            Text("Salve e recupere conjuntos de configurações sem alterar o mouse automaticamente.", color = Color(0xFF9CA3AF), style = MaterialTheme.typography.bodySmall)
+            Text("Salve os valores atualmente exibidos na tela. Carregar um perfil restaura os controles; não envia comandos ao mouse automaticamente.", color = Color(0xFF9CA3AF), style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(value = profileName, onValueChange = { profileName = it.take(28) }, label = { Text("Nome do perfil") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Button(onClick = {
                 val namedProfile = currentProfile.copy(name = profileName.trim())
