@@ -209,6 +209,7 @@ object X11UsbController {
                 return if (matches) UsbInspectionResult(
                     "Configuração aplicada e confirmada.",
                     "$name: ACK recebido e leitura corresponde ao valor enviado.",
+                    pollingRate = if (reportId == 0x06) X11Protocol.decodePollingRate(actual) else null,
                     lighting = if (reportId == 0x05) X11Protocol.decodeLightingReadback(actual) else null
                 ) else UsbInspectionResult("ACK recebido, mas a leitura não corresponde.", "$name não foi confirmado por leitura.")
             } finally { connection.releaseInterface(item) }
