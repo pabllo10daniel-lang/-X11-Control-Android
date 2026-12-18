@@ -142,13 +142,15 @@ object X11UsbController {
         blue: Int = 0,
         debounce: Int = 4,
         speed: Int = 6,
-        brightness: Int = 8
+        brightness: Int = 8,
+        sleepMinutes: Int = 1,
+        deepSleepMinutes: Int = 10
     ): UsbInspectionResult {
         val report = try {
             X11Protocol.lightingReport(
                 mode = mode, speed = speed, brightness = brightness,
                 red = red, green = green, blue = blue,
-                sleepMinutes = 1, deepSleepMinutes = 10, debounce = debounce
+                sleepMinutes = sleepMinutes, deepSleepMinutes = deepSleepMinutes, debounce = debounce
             )
         } catch (error: IllegalArgumentException) {
             return UsbInspectionResult("Configuração de iluminação inválida.", error.message ?: "Confira os valores.")
@@ -195,8 +197,11 @@ object X11UsbController {
                     0x06 -> "polling rate"
                     else -> "configuração"
                 }
-                return if (matches) UsbInspectionResult("Configuração aplicada e confirmada.", "$name: ACK recebido e leitura corresponde ao valor enviado.")
-                else UsbInspectionResult("ACK recebido, mas a leitura não corresponde.", "$name não foi confirmado por leitura.")
+                return if (matches) UsbInspectionResult(
+                    "Configuração aplicada e confirmada.",
+                    "$name: ACK recebido e leitura corresponde ao valor enviado.",
+                    lighting = if (reportId == 0x05) X11Protocol.decodeLightingReadback(actual) else null
+                ) else UsbInspectionResult("ACK recebido, mas a leitura não corresponde.", "$name não foi confirmado por leitura.")
             } finally { connection.releaseInterface(item) }
         } finally { connection.close() }
     }
