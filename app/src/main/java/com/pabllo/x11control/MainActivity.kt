@@ -681,7 +681,7 @@ private fun X11Dashboard(
                                 blue = color.blue
                                 sendLighting(r = color.red, g = color.green, b = color.blue)
                             },
-                            enabled = !busy && deviceLightingReadback != null,
+                            enabled = !busy && deviceLightingReadback != null && (lightingMode == 1 || lightingMode == 5),
                             color = color,
                             shape = androidx.compose.foundation.shape.CircleShape,
                             modifier = Modifier.weight(1f).size(30.dp)
