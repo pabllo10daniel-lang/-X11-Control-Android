@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [ "main", "ui/fixed-dashboard-redesign", "test/design-visual" ]
+    branches: [ "main", "ui/fixed-dashboard-redesign" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
