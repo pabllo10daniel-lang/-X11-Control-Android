@@ -12,6 +12,8 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -283,38 +285,24 @@ private fun X11Dashboard(
         modifier = Modifier.fillMaxSize().background(Color(0xFF17191D)).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    "X11 ARAÚJO",
-                    color = Color(0xFFFF555D),
-                    fontSize = 24.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
-                    letterSpacing = 1.4.sp
-                )
-                Text(
-                    "CONTROL CENTER",
-                    color = Color(0xFF9CA3AF),
-                    style = MaterialTheme.typography.labelSmall,
-                    letterSpacing = 2.sp
-                )
-                Text(
-                    "ATTACK SHARK X11",
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                )
-            }
-            Box(
-                Modifier.size(64.dp)
-                    .background(Color(0xFF292D34), RoundedCornerShape(20.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("X11", color = Color(0xFFFF555D), fontSize = 21.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Black)
+        Column(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("X11 ARAÚJO", color = Color(0xFFF2F2F2), fontSize = 29.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, letterSpacing = 1.2.sp)
+            Text("CONTROL CENTER", color = Color(0xFFE5484D), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 3.sp)
+            Text("ATTACK SHARK X11", color = Color(0xFF9CA3AF), fontSize = 11.sp, letterSpacing = 1.5.sp)
+            Canvas(Modifier.size(width = 96.dp, height = 118.dp)) {
+                val w = size.width; val h = size.height
+                val p = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(w*.5f,h*.03f); cubicTo(w*.2f,h*.03f,w*.08f,h*.2f,w*.08f,h*.43f)
+                    lineTo(w*.08f,h*.68f); cubicTo(w*.08f,h*.91f,w*.25f,h*.98f,w*.5f,h*.98f)
+                    cubicTo(w*.75f,h*.98f,w*.92f,h*.91f,w*.92f,h*.68f); lineTo(w*.92f,h*.43f)
+                    cubicTo(w*.92f,h*.2f,w*.8f,h*.03f,w*.5f,h*.03f); close()
+                }
+                drawPath(p, Color(0xFFE7E9EC))
+                drawPath(p, Color(0xFF8D949E), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                drawLine(Color(0xFF747B85), androidx.compose.ui.geometry.Offset(w*.5f,h*.05f), androidx.compose.ui.geometry.Offset(w*.5f,h*.38f), 2.dp.toPx())
+                drawLine(Color(0xFF747B85), androidx.compose.ui.geometry.Offset(w*.12f,h*.39f), androidx.compose.ui.geometry.Offset(w*.88f,h*.39f), 1.4.dp.toPx())
+                drawRoundRect(Color(0xFF30343B), androidx.compose.ui.geometry.Offset(w*.43f,h*.12f), androidx.compose.ui.geometry.Size(w*.14f,h*.2f), androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()))
+                drawRoundRect(Color(0xFFE5484D), androidx.compose.ui.geometry.Offset(w*.44f,h*.43f), androidx.compose.ui.geometry.Size(w*.12f,h*.025f), androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
             }
         }
 
@@ -379,10 +367,20 @@ private fun X11Dashboard(
             "Volume -" to "volume_down", "Silenciar" to "mute", "Página inicial" to "browser_home",
             "Voltar no navegador" to "browser_back", "Avançar no navegador" to "browser_forward"
         )
+        var expandedSection by remember { mutableStateOf("performance") }
+
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Desempenho", style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "performance") "" else "performance" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("DESEMPENHO", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                        Text("Polling rate e seis níveis de DPI", color = Color(0xFF9CA3AF), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(if (expandedSection == "performance") "−" else "+", color = Color(0xFFE5484D), fontSize = 22.sp)
+                }
+                if (expandedSection == "performance") {
+
                 Text("Polling rate (configuração do mouse)")
                 Button(onClick = { onApplyPolling(125) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 125 Hz") }
                 Button(onClick = { onApplyPolling(250) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 250 Hz") }
@@ -450,11 +448,20 @@ private fun X11Dashboard(
                     enabled = !busy && dpiValues.all { value -> value.toIntOrNull()?.let { it in 50..22000 } == true },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Aplicar DPI e ativar estágio ${activeDpiStage}") }
+                }
+
             }
-        }
-        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
+        }        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Mapeamento dos botões", style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "buttons") "" else "buttons" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("MAPEAMENTO DOS BOTÕES", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                        Text("Funções dos cinco botões configuráveis", color = Color(0xFF9CA3AF), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(if (expandedSection == "buttons") "−" else "+", color = Color(0xFFE5484D), fontSize = 22.sp)
+                }
+                if (expandedSection == "buttons") {
+
                 Text("Escolha a função dos cinco botões configuráveis. O botão físico de DPI e a roda permanecem com as funções originais.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFC2B0B2))
                 buttonActions.forEachIndexed { index, action ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -483,12 +490,20 @@ private fun X11Dashboard(
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Aplicar mapeamento dos botões") }
                 Text("O receptor confirma o envio, mas o protocolo não permite reler esse mapa. É necessário pressionar os botões para validar o resultado.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFC2B0B2))
-            }
-        }
+                }
 
-        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
+            }
+        }        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Iluminação RGB", style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "rgb") "" else "rgb" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("ILUMINAÇÃO RGB", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                        Text("Cores, efeitos, brilho e debounce", color = Color(0xFF9CA3AF), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(if (expandedSection == "rgb") "−" else "+", color = Color(0xFFE5484D), fontSize = 22.sp)
+                }
+                if (expandedSection == "rgb") {
+
                 Box(
                     Modifier.fillMaxWidth().height(72.dp)
                         .background(
@@ -604,6 +619,8 @@ private fun X11Dashboard(
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFFC2B0B2)
                 )
+                }
+
             }
         }
         Text(

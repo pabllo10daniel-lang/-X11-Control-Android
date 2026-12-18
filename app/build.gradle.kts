@@ -21,8 +21,8 @@ android {
         applicationId = "com.pabllo.x11control"
         minSdk = 26
         targetSdk = 35
-        versionCode = 36
-        versionName = "0.2.26" // ergonomic RGB controls with instant apply
+        versionCode = 37
+        versionName = "0.2.27" // collapsible dashboard redesign
     }
 
     signingConfigs {
