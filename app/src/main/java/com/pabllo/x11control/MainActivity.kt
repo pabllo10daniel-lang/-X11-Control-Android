@@ -380,7 +380,7 @@ private fun X11Dashboard(
         var debounce by remember { mutableFloatStateOf(4f) }
         val buttonActions = remember { mutableStateListOf("left", "right", "middle", "forward", "back") }
         var expandedButtonMenu by remember { mutableIntStateOf(-1) }
-        val buttonNames = listOf("Clique esquerdo", "Clique direito", "Clique do meio", "Botão lateral 4 (avançar)", "Botão lateral 5 (voltar)")
+        val buttonNames = listOf("1 · Clique esquerdo", "2 · Clique direito", "3 · Clique do meio", "4 · Avançar", "5 · Voltar")
         val buttonOptions = listOf(
             "Clique esquerdo" to "left", "Clique direito" to "right", "Clique do meio" to "middle",
             "Voltar" to "back", "Avançar" to "forward", "Desativado" to "off",
@@ -438,29 +438,44 @@ private fun X11Dashboard(
                         )
                     }
                 }
-                dpiValues.forEachIndexed { index, value ->
-                    Column {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Estágio ${index + 1}", color = if (activeDpiStage == index + 1) Color(0xFFE34B52) else Color(0xFFADB3BD))
-                            Text("${value} DPI", color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                Text("ESTÁGIOS DE DPI", color = Color(0xFFE8EEEE), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.2.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(174.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    dpiValues.forEachIndexed { index, value ->
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("${index + 1}", color = if (activeDpiStage == index + 1) Color(0xFFFF5962) else Color(0xFF9EACAE), fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            Box(
+                                modifier = Modifier.width(34.dp).height(126.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Slider(
+                                    value = (value.toIntOrNull() ?: 800).coerceIn(50, 22000).toFloat(),
+                                    onValueChange = {
+                                        val rawDpi = it.toInt().coerceIn(50, 22000)
+                                        val snappedDpi = if (rawDpi <= 10000) ((rawDpi + 25) / 50) * 50 else ((rawDpi + 50) / 100) * 100
+                                        dpiValues[index] = snappedDpi.coerceIn(50, 22000).toString()
+                                    },
+                                    valueRange = 50f..22000f,
+                                    enabled = !busy,
+                                    steps = 0,
+                                    modifier = Modifier.width(126.dp).height(34.dp).graphicsLayer { rotationZ = -90f }
+                                )
+                            }
+                            Text(value, color = Color.White, fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
+                            Box(
+                                Modifier.size(7.dp).background(
+                                    if (activeDpiStage == index + 1) Color(0xFFFF4B55) else Color(0xFF647477),
+                                    androidx.compose.foundation.shape.CircleShape
+                                )
+                            )
                         }
-                        Slider(
-                            value = (value.toIntOrNull() ?: 800).coerceIn(50, 22000).toFloat(),
-                            onValueChange = {
-                                val rawDpi = it.toInt().coerceIn(50, 22000)
-                                // O protocolo do X11 aceita passos de 50 DPI até 10.000
-                                // e de 100 DPI acima disso; arredondar evita comandos inválidos.
-                                val snappedDpi = if (rawDpi <= 10000) {
-                                    ((rawDpi + 25) / 50) * 50
-                                } else {
-                                    ((rawDpi + 50) / 100) * 100
-                                }
-                                dpiValues[index] = snappedDpi.coerceIn(50, 22000).toString()
-                            },
-                            valueRange = 50f..22000f,
-                            enabled = !busy,
-                            steps = 0
-                        )
                     }
                 }
                 Text("Limite oficial do Attack Shark X11: 22.000 DPI.", color = Color(0xFFADB3BD), style = MaterialTheme.typography.bodySmall)
