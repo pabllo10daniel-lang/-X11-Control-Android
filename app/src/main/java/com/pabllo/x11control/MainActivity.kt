@@ -520,34 +520,31 @@ private fun X11Dashboard(
                 }
                 Column(Modifier.weight(1.12f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     X11Hero()
-                    Spacer(Modifier.height(14.dp))
-                            Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF22262D)),
-            shape = RoundedCornerShape(20.dp)
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Box(
-                        Modifier.size(10.dp).background(
-                            if (busy) Color(0xFFFFC857) else if (status.contains("reconhecido", ignoreCase = true) || status.contains("configuração", ignoreCase = true)) Color(0xFF45D483) else Color(0xFFFF626B),
-                            androidx.compose.foundation.shape.CircleShape
-                        )
-                    )
-                    Text("CONEXÃO 2.4 GHz / USB", color = Color(0xFFFF737A), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.sp)
-                }
-                Text(status, style = MaterialTheme.typography.bodyLarge, color = Color(0xFFF3F4F6))
-                Button(
-                    onClick = onScan,
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(if (busy) "VERIFICANDO..." else "CONECTAR / VERIFICAR")
-                }
-            }
-        }
-                    BatteryPanel(batteryPercent, batteryCharging, batteryReading, onReadBattery, busy)
+                    Spacer(Modifier.height(8.dp))
+                    androidx.compose.material3.Surface(
+                        onClick = onScan,
+                        enabled = !busy,
+                        color = Color(0xFF171A20).copy(alpha = 0.72f),
+                        contentColor = Color(0xFFB8C0CC),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(Modifier.size(6.dp).background(
+                                if (busy) Color(0xFFFFC857) else if (status.contains("reconhecido", true) || status.contains("configuração", true)) Color(0xFF45D483) else Color(0xFFFF626B),
+                                androidx.compose.foundation.shape.CircleShape
+                            ))
+                            Text(
+                                if (busy) "VERIFICANDO" else if (status.contains("reconhecido", true) || status.contains("configuração", true)) "X11 CONECTADO" else "USB · AGUARDANDO",
+                                fontSize = 9.sp,
+                                letterSpacing = 0.8.sp
+                            )
+                        }
+                    }
                 }
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
@@ -1035,25 +1032,56 @@ private fun X11Dashboard(
 
 @androidx.compose.runtime.Composable
 private fun X11Hero() {
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
         Text("X11 ARAÚJO", color = Color(0xFFF5F5F5), fontSize = 30.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, letterSpacing = 1.8.sp)
         Text("CONTROL CENTER", color = Color(0xFFEF454D), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 3.5.sp)
         Text("ATTACK SHARK X11", color = Color(0xFF9AA2AE), fontSize = 11.sp, letterSpacing = 1.8.sp)
-        Canvas(Modifier.size(width = 174.dp, height = 208.dp)) {
-            val w = size.width; val h = size.height
-            val p = androidx.compose.ui.graphics.Path().apply {
-                moveTo(w*.5f,h*.025f); cubicTo(w*.19f,h*.025f,w*.07f,h*.18f,w*.07f,h*.42f)
-                lineTo(w*.07f,h*.72f); cubicTo(w*.07f,h*.93f,w*.25f,h*.985f,w*.5f,h*.985f)
-                cubicTo(w*.75f,h*.985f,w*.93f,h*.93f,w*.93f,h*.72f); lineTo(w*.93f,h*.42f)
-                cubicTo(w*.93f,h*.18f,w*.81f,h*.025f,w*.5f,h*.025f); close()
+        Canvas(Modifier.size(width = 154.dp, height = 246.dp)) {
+            val w = size.width
+            val h = size.height
+            val body = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w * .50f, h * .025f)
+                cubicTo(w * .28f, h * .015f, w * .12f, h * .105f, w * .105f, h * .30f)
+                cubicTo(w * .075f, h * .55f, w * .10f, h * .79f, w * .22f, h * .925f)
+                cubicTo(w * .30f, h * .985f, w * .70f, h * .985f, w * .78f, h * .925f)
+                cubicTo(w * .90f, h * .79f, w * .925f, h * .55f, w * .895f, h * .30f)
+                cubicTo(w * .88f, h * .105f, w * .72f, h * .015f, w * .50f, h * .025f)
+                close()
             }
-            drawPath(p, Color(0xFF202329))
-            drawPath(p, Color(0xFF626A75), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
-            drawLine(Color(0xFF858C96), androidx.compose.ui.geometry.Offset(w*.5f,h*.04f), androidx.compose.ui.geometry.Offset(w*.5f,h*.37f), 2.dp.toPx())
-            drawLine(Color(0xFF555D68), androidx.compose.ui.geometry.Offset(w*.105f,h*.39f), androidx.compose.ui.geometry.Offset(w*.895f,h*.39f), 1.5.dp.toPx())
-            drawRoundRect(Color(0xFF08090B), androidx.compose.ui.geometry.Offset(w*.425f,h*.11f), androidx.compose.ui.geometry.Size(w*.15f,h*.22f), androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()))
-            drawRoundRect(Color(0xFFB8BEC7), androidx.compose.ui.geometry.Offset(w*.447f,h*.43f), androidx.compose.ui.geometry.Size(w*.106f,h*.018f), androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
-            drawRoundRect(Color(0xFF8B252B).copy(alpha=.7f), androidx.compose.ui.geometry.Offset(w*.37f,h*.83f), androidx.compose.ui.geometry.Size(w*.26f,h*.012f), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+            drawPath(body, Color(0xFF202329))
+            drawPath(body, Color(0xFF69717D), style = androidx.compose.ui.graphics.drawscope.Stroke(1.8.dp.toPx()))
+            val split = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w * .50f, h * .035f)
+                cubicTo(w * .49f, h * .13f, w * .49f, h * .245f, w * .50f, h * .36f)
+            }
+            drawPath(split, Color(0xFF858C96), style = androidx.compose.ui.graphics.drawscope.Stroke(1.4.dp.toPx()))
+            val leftButton = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w * .16f, h * .12f)
+                cubicTo(w * .25f, h * .065f, w * .39f, h * .065f, w * .47f, h * .105f)
+                lineTo(w * .47f, h * .34f)
+                cubicTo(w * .34f, h * .32f, w * .23f, h * .34f, w * .14f, h * .39f)
+                cubicTo(w * .12f, h * .29f, w * .13f, h * .19f, w * .16f, h * .12f)
+                close()
+            }
+            drawPath(leftButton, Color(0xFF292E36))
+            val rightButton = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w * .53f, h * .105f)
+                cubicTo(w * .61f, h * .065f, w * .75f, h * .065f, w * .84f, h * .12f)
+                cubicTo(w * .87f, h * .19f, w * .88f, h * .29f, w * .86f, h * .39f)
+                cubicTo(w * .77f, h * .34f, w * .66f, h * .32f, w * .53f, h * .34f)
+                close()
+            }
+            drawPath(rightButton, Color(0xFF292E36))
+            drawRoundRect(Color(0xFF090A0D), androidx.compose.ui.geometry.Offset(w * .445f, h * .16f), androidx.compose.ui.geometry.Size(w * .11f, h * .145f), androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()))
+            drawRoundRect(Color(0xFFB8BEC7), androidx.compose.ui.geometry.Offset(w * .466f, h * .185f), androidx.compose.ui.geometry.Size(w * .068f, h * .055f), androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+            drawLine(Color(0xFF555D68), androidx.compose.ui.geometry.Offset(w * .13f, h * .405f), androidx.compose.ui.geometry.Offset(w * .87f, h * .405f), 1.dp.toPx())
+            drawRoundRect(Color(0xFF111318), androidx.compose.ui.geometry.Offset(w * .13f, h * .48f), androidx.compose.ui.geometry.Size(w * .045f, h * .19f), androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
+            drawRoundRect(Color(0xFF111318), androidx.compose.ui.geometry.Offset(w * .825f, h * .48f), androidx.compose.ui.geometry.Size(w * .045f, h * .19f), androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
+            drawRoundRect(Color(0xFF8B252B).copy(alpha = .55f), androidx.compose.ui.geometry.Offset(w * .39f, h * .91f), androidx.compose.ui.geometry.Size(w * .22f, h * .012f), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
         }
     }
 }
