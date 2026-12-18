@@ -349,6 +349,7 @@ class MainActivity : ComponentActivity() {
                 if (result.angleSnap != null) deviceAngleSnap = result.angleSnap
                 if (result.rippleControl != null) deviceRippleControl = result.rippleControl
                 if (result.pollingRate != null) devicePollingRate = result.pollingRate
+                if (result.lighting != null) deviceLightingReadback = result.lighting
                 busy = false
             }
         }.apply { name = "X11-Usb-Inspect"; isDaemon = true; start() }
@@ -380,6 +381,7 @@ private fun X11Dashboard(
     deviceAngleSnap: Boolean?,
     deviceRippleControl: Boolean?,
     devicePollingRate: Int,
+    deviceLightingReadback: X11Protocol.LightingReadback?,
     onReadBattery: () -> Unit,
     onScan: () -> Unit,
     onApplyPolling: (Int) -> Unit,
@@ -658,7 +660,7 @@ private fun X11Dashboard(
                                 blue = color.blue
                                 sendLighting(r = color.red, g = color.green, b = color.blue)
                             },
-                            enabled = !busy,
+                            enabled = !busy && deviceLightingReadback != null,
                             color = color,
                             shape = androidx.compose.foundation.shape.CircleShape,
                             modifier = Modifier.weight(1f).size(30.dp)
@@ -677,7 +679,7 @@ private fun X11Dashboard(
                                 lightingMode = index
                                 sendLighting(mode = index)
                             },
-                            enabled = !busy
+                            enabled = !busy && deviceLightingReadback != null
                         )
                         Text(name)
                     }
@@ -694,7 +696,7 @@ private fun X11Dashboard(
                     onValueChangeFinished = { sendLighting(currentBrightness = brightness) },
                     valueRange = 1f..8f,
                     steps = 6,
-                    enabled = !busy
+                    enabled = !busy && deviceLightingReadback != null
                 )
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
