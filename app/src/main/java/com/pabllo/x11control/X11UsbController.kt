@@ -36,21 +36,34 @@ object X11UsbController {
                 )
             }
 
-            val attempts = mutableListOf<String>()
-            for (usbInterface in candidates) {
-                // Feature reports usam endpoint de controle 0 (EP0). Não reservar
-                // a interface HID: o Android pode estar usando-a para o cursor.
-                // Control transfers em EP0 não exigem claimInterface().
-                // Identificação passiva pela resposta do relatório 0x0B.
-                val version = readFeature(connection, usbInterface, 0x0B, 0)
-                if (version == null ||
-                    version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
-                    version.getOrNull(2)?.toInt()?.and(0xFF) != 0x55) {
-                    attempts += "Interface ${usbInterface.id}: relatório 0x0B não validou. $lastTransportDiagnostic"
-                    continue
-                }
+            val settingsInterface = candidates.firstOrNull { it.id == 2 }
+                ?: return UsbInspectionResult("Interface HID de configurações não encontrada.", describeInterfaces(device))
 
-                    val polling = readFeature(connection, usbInterface, 0x06, 1)
+            // O modelo vem do relatório INPUT 0x03 (03 <model> ...), não do
+            // relatório de versão 0x0B. A leitura é passiva; nenhum comando de
+            // configuração é enviado durante a identificação.
+            val modelId = readModelId(connection, settingsInterface)
+                ?: return UsbInspectionResult(
+                    "Receptor encontrado, mas ainda não chegou um evento para identificar o modelo.",
+                    describeInterfaces(device) + "\n\nAcorde o mouse e tente novamente. $lastTransportDiagnostic"
+                )
+            if (modelId != 0x55) {
+                return UsbInspectionResult(
+                    "O receptor respondeu, mas não é o Attack Shark X11 esperado.",
+                    "Model ID recebido: 0x%02X. Nenhuma configuração foi enviada.".format(modelId)
+                )
+            }
+
+            val usbInterface = settingsInterface
+            val version = readFeature(connection, usbInterface, 0x0B, 0)
+            if (version == null || version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08) {
+                return UsbInspectionResult(
+                    "X11 identificado, mas a leitura da versão falhou.",
+                    "Model ID 0x55 confirmado pelo evento de entrada. $lastTransportDiagnostic"
+                )
+            }
+
+            val polling = readFeature(connection, usbInterface, 0x06, 1)
                     val lighting = readFeature(connection, usbInterface, 0x05, 1)
                     val dpi = readFeature(connection, usbInterface, 0x04, 1)
 
@@ -77,6 +90,7 @@ object X11UsbController {
 
                     val report = buildString {
                         appendLine("Modelo confirmado: Attack Shark X11 (ID 0x55)")
+                        appendLine("Firmware reportado: ${version[2].toInt() and 0xFF}.${(version[3].toInt() and 0xFF).toString().padStart(2, '0')}")
                         appendLine("Interface HID usada: ${usbInterface.id}")
                         appendLine("Polling rate atual: $pollingHz")
                         appendLine("Estágios DPI habilitados (máscara): ${dpiStages?.let { "0x%02X".format(it) } ?: "não lido"}")
@@ -221,7 +235,7 @@ object X11UsbController {
         var lastRead = "nenhuma resposta de confirmação recebida"
         repeat(10) { attempt ->
             if (!setFeature(connection, usbInterface, reportId, report)) {
-                lastRead = "SET_FEATURE retornou $lastSetTransfer bytes; esperado ${report.size}."
+                lastRead = "SET_FEATURE retornou $lastSetTransfer bytes; esperado ${report.size - 1} bytes de payload."
                 Thread.sleep(500)
                 return@repeat
             }
@@ -239,6 +253,27 @@ object X11UsbController {
             } else lastRead = "Nenhum pacote IN recebido em 500 ms."
         }
         return AckResult(false, "10 tentativas concluídas. $lastRead")
+    }
+
+    private fun readModelId(connection: UsbDeviceConnection, usbInterface: UsbInterface): Int? {
+        val input = (0 until usbInterface.endpointCount).map { usbInterface.getEndpoint(it) }
+            .firstOrNull { it.direction == UsbConstants.USB_DIR_IN && it.type == UsbConstants.USB_ENDPOINT_XFER_INT }
+            ?: return null
+        if (!connection.claimInterface(usbInterface, true)) return null
+        try {
+            val packet = ByteArray(maxOf(input.maxPacketSize, 8))
+            repeat(5) {
+                val count = connection.bulkTransfer(input, packet, packet.size, 1000)
+                if (count >= 2) {
+                    val report = packet.copyOf(count)
+                    val model = X11Protocol.parseModelEvent(report)
+                    if (model != null) return model
+                }
+            }
+        } finally {
+            connection.releaseInterface(usbInterface)
+        }
+        return null
     }
 
     private fun readFeature(
@@ -292,17 +327,21 @@ object X11UsbController {
         // HIDAPI/Linux hidraw recebe o report ID no byte 0. Para relatórios
         // numerados (ID != 0), usbhid envia o buffer completo no data stage.
         // Portanto não remover report[0]: o tamanho transferido inclui o ID.
+        // Android controlTransfer recebe apenas o payload: o Report ID já
+        // está no campo wValue (0x0300 | reportId). Diferente do hidraw,
+        // não repetir o ID no primeiro byte do data stage.
+        val payload = HidControlReportCodec.payloadForSet(report)
         val transferred = connection.controlTransfer(
             0x21,
             0x09,
             0x0300 or reportId,
             usbInterface.id,
-            report,
-            report.size,
+            payload,
+            payload.size,
             1200
         )
         lastSetTransfer = transferred
-        return transferred == report.size
+        return transferred == payload.size
     }
 
     private fun getFeature(
@@ -313,20 +352,21 @@ object X11UsbController {
     ): ByteArray? {
         // Para report IDs numerados, a resposta USB também inclui o ID no
         // primeiro byte (mesmo comprimento total usado pelo HIDAPI/hidraw).
-        val report = ByteArray(totalSize)
+        // O Android retorna somente o payload no data stage. Recolocar o
+        // Report ID no buffer lógico mantém os offsets definidos pelo protocolo.
+        val payload = ByteArray(totalSize - 1)
         val transferred = connection.controlTransfer(
             0xA1,
             0x01,
             0x0300 or reportId,
             usbInterface.id,
-            report,
-            report.size,
+            payload,
+            payload.size,
             1200
         )
         lastGetTransfer = transferred
-        if (transferred != report.size) return null
-        if ((report[0].toInt() and 0xFF) != reportId) return null
-        return report
+        if (transferred != payload.size) return null
+        return HidControlReportCodec.reportFromGet(reportId, payload, totalSize)
     }
 
     private fun describeHidDescriptors(
