@@ -21,8 +21,8 @@ android {
         applicationId = "com.pabllo.x11control"
         minSdk = 26
         targetSdk = 35
-        versionCode = 35
-        versionName = "0.2.25" // instant DPI stage selection
+        versionCode = 36
+        versionName = "0.2.26" // ergonomic RGB controls with instant apply
     }
 
     signingConfigs {
