@@ -77,7 +77,7 @@ object X11UsbController {
                         else {
                             appendLine("Cor RGB: ${lightingState.red}, ${lightingState.green}, ${lightingState.blue}")
                             appendLine("Brilho: ${lightingState.brightness}/8 · Velocidade: ${lightingState.speed}/8")
-                            appendLine("Debounce: ${lightingState.debounce} ms · Suspensão: ${lightingState.sleepMinutes} min")
+                            appendLine("Debounce: ${lightingState.debounce} ms · Suspensão: ${lightingState.sleepMinutes} min · Suspensão profunda: ${lightingState.deepSleepMinutes} min")
                         }
                         appendLine()
                         append("Leitura realizada sem alterar as configurações do mouse.")
