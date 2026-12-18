@@ -660,7 +660,7 @@ private fun X11Dashboard(
                                 blue = color.blue
                                 sendLighting(r = color.red, g = color.green, b = color.blue)
                             },
-                            enabled = !busy && deviceLightingReadback != null,
+                            enabled = !busy && deviceLightingReadback != null && deviceLightingReadback != null,
                             color = color,
                             shape = androidx.compose.foundation.shape.CircleShape,
                             modifier = Modifier.weight(1f).size(30.dp)
@@ -679,7 +679,7 @@ private fun X11Dashboard(
                                 lightingMode = index
                                 sendLighting(mode = index)
                             },
-                            enabled = !busy && deviceLightingReadback != null
+                            enabled = !busy && deviceLightingReadback != null && deviceLightingReadback != null
                         )
                         Text(name)
                     }
@@ -696,7 +696,7 @@ private fun X11Dashboard(
                     onValueChangeFinished = { sendLighting(currentBrightness = brightness) },
                     valueRange = 1f..8f,
                     steps = 6,
-                    enabled = !busy && deviceLightingReadback != null
+                    enabled = !busy && deviceLightingReadback != null && deviceLightingReadback != null
                 )
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -709,7 +709,7 @@ private fun X11Dashboard(
                     onValueChangeFinished = { sendLighting(currentSpeed = speed) },
                     valueRange = 4f..8f,
                     steps = 3,
-                    enabled = !busy
+                    enabled = !busy && deviceLightingReadback != null
                 )
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -722,7 +722,7 @@ private fun X11Dashboard(
                     onValueChangeFinished = { sendLighting(currentDebounce = debounce) },
                     valueRange = 2f..25f,
                     steps = 22,
-                    enabled = !busy
+                    enabled = !busy && deviceLightingReadback != null
                 )
                 Text(
                     "As cores, os efeitos e os ajustes são enviados automaticamente ao mouse. Não é necessário botão Aplicar.",
@@ -969,7 +969,7 @@ private fun X11Dashboard(
                                 blue = color.blue
                                 sendLighting(r = color.red, g = color.green, b = color.blue)
                             },
-                            enabled = !busy,
+                            enabled = !busy && deviceLightingReadback != null,
                             color = color,
                             shape = androidx.compose.foundation.shape.CircleShape,
                             modifier = Modifier.weight(1f).size(30.dp)
@@ -988,7 +988,7 @@ private fun X11Dashboard(
                                 lightingMode = index
                                 sendLighting(mode = index)
                             },
-                            enabled = !busy
+                            enabled = !busy && deviceLightingReadback != null
                         )
                         Text(name)
                     }
@@ -1005,7 +1005,7 @@ private fun X11Dashboard(
                     onValueChangeFinished = { sendLighting(currentBrightness = brightness) },
                     valueRange = 1f..8f,
                     steps = 6,
-                    enabled = !busy
+                    enabled = !busy && deviceLightingReadback != null
                 )
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1018,7 +1018,7 @@ private fun X11Dashboard(
                     onValueChangeFinished = { sendLighting(currentSpeed = speed) },
                     valueRange = 4f..8f,
                     steps = 3,
-                    enabled = !busy
+                    enabled = !busy && deviceLightingReadback != null
                 )
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1031,7 +1031,7 @@ private fun X11Dashboard(
                     onValueChangeFinished = { sendLighting(currentDebounce = debounce) },
                     valueRange = 2f..25f,
                     steps = 22,
-                    enabled = !busy
+                    enabled = !busy && deviceLightingReadback != null
                 )
                 Text(
                     "As cores, os efeitos e os ajustes são enviados automaticamente ao mouse. Não é necessário botão Aplicar.",
