@@ -21,8 +21,8 @@ android {
         applicationId = "com.pabllo.x11control"
         minSdk = 26
         targetSdk = 35
-        versionCode = 46
-        versionName = "0.2.36" // responsive DPI controls and instant toggle apply
+        versionCode = 47
+        versionName = "0.2.37" // read back and synchronize mouse settings
     }
 
     signingConfigs {

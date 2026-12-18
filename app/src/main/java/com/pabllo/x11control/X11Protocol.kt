@@ -143,6 +143,114 @@ object X11Protocol {
         return report
     }
 
+    data class DpiSettings(
+        val stages: List<Int>,
+        val activeStage: Int,
+        val angleSnap: Boolean,
+        val rippleControl: Boolean
+    )
+
+    data class LightingSettings(
+        val mode: Int,
+        val red: Int,
+        val green: Int,
+        val blue: Int,
+        val speed: Int,
+        val brightness: Int,
+        val debounce: Int
+    )
+
+    fun parsePollingRate(report: ByteArray): Int? {
+        if (report.size < 4 || (report[0].toInt() and 0xFF) != 0x06) return null
+        return when (report[3].toInt() and 0xFF) {
+            0x08 -> 125
+            0x04 -> 250
+            0x02 -> 500
+            0x01 -> 1000
+            else -> null
+        }
+    }
+
+    fun parseDpiSettings(report: ByteArray): DpiSettings? {
+        if (report.size < 52 || (report[0].toInt() and 0xFF) != 0x04) return null
+        val enabledMask = report[5].toInt() and 0x3F
+        val highMask = report[6].toInt() and 0x3F
+        val stages = mutableListOf<Int>()
+        for (index in 0 until 6) {
+            if ((enabledMask and (1 shl index)) == 0) {
+                stages += 800
+                continue
+            }
+            val code = report[8 + index].toInt() and 0xFF
+            val highFlag = report[16 + index].toInt() and 0xFF
+            val isHighRange = (highMask and (1 shl index)) != 0
+            val dpi = when {
+                isHighRange && highFlag == 1 -> {
+                    val approx = kotlin.math.round(code * 170.2 / 100.0).toInt() * 100
+                    approx.coerceIn(20100, 22000)
+                }
+                highFlag == 1 -> {
+                    val stepIndex = (201..220).firstOrNull { sensorCodes[it] == code } ?: return null
+                    (stepIndex - 100) * 100
+                }
+                isHighRange -> {
+                    val stepIndex = (121..200).firstOrNull { sensorCodes[it] == code } ?: return null
+                    stepIndex * 100
+                }
+                code > 0 -> {
+                    val stepIndex = (1..200).firstOrNull { sensorCodes[it] == code } ?: return null
+                    stepIndex * 50
+                }
+                else -> return null
+            }
+            if (dpi !in 50..22000) return null
+            stages += dpi
+        }
+        val active = report[24].toInt() and 0xFF
+        if (active !in 1..6) return null
+        return DpiSettings(
+            stages = stages,
+            activeStage = active,
+            angleSnap = (report[3].toInt() and 0xFF) != 0,
+            rippleControl = (report[4].toInt() and 0xFF) != 0
+        )
+    }
+
+    fun parseLightingSettings(report: ByteArray): LightingSettings? {
+        if (report.size < 11 || (report[0].toInt() and 0xFF) != 0x05) return null
+        val mode = (report[3].toInt() and 0xF0) ushr 4
+        val speed = 9 - (report[4].toInt() and 0x0F)
+        val brightness = report[5].toInt() and 0x0F
+        val debounce = report[10].toInt() and 0xFF
+        if (mode !in 0..6 || speed !in 4..8 || brightness !in 1..8 || debounce !in 2..25) return null
+        return LightingSettings(
+            mode = mode,
+            red = report[6].toInt() and 0xFF,
+            green = report[7].toInt() and 0xFF,
+            blue = report[8].toInt() and 0xFF,
+            speed = speed,
+            brightness = brightness,
+            debounce = debounce
+        )
+    }
+
+    fun parseButtonMapping(report: ByteArray): List<String>? {
+        if (report.size < 59 || (report[0].toInt() and 0xFF) != 0x08) return null
+        val names = mapOf(
+            0x01 to "off", 0x02 to "left", 0x03 to "right", 0x04 to "middle",
+            0x05 to "back", 0x06 to "forward", 0x07 to "double_click", 0x08 to "fire",
+            0x09 to "scroll_up", 0x0A to "scroll_down", 0x0D to "dpi_cycle",
+            0x0E to "dpi_up", 0x0F to "dpi_down", 0x18 to "play_pause",
+            0x1A to "mute", 0x1B to "volume_up", 0x1C to "volume_down",
+            0x20 to "browser_forward", 0x21 to "browser_back", 0x25 to "browser_home"
+        )
+        val slots = listOf(0, 1, 2, 6, 7)
+        val actions = slots.map { slot ->
+            names[report[3 + slot * 3].toInt() and 0xFF] ?: return null
+        }
+        return actions.takeIf { "left" in it }
+    }
+
     fun parseBatteryEvent(report: ByteArray): Pair<Int, Boolean>? {
         if (report.size < 5 || (report[0].toInt() and 0xFF) != 0x03 ||
             (report[1].toInt() and 0xFF) != 0x55) return null

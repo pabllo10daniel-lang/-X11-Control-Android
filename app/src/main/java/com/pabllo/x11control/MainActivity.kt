@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
     private var batteryPercent by mutableIntStateOf(-1)
     private var batteryCharging by mutableStateOf(false)
     private var batteryReading by mutableStateOf(false)
+    private var deviceSettings by mutableStateOf<X11DeviceSettings?>(null)
     private val permissionAction by lazy { "$packageName.USB_PERMISSION" }
     private val usbConnectionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -145,7 +146,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Color(0xFFE5484D), secondary = Color(0xFFFF8585), background = Color(0xFF2E3B3E), surface = Color(0xFF222A2D), onSurface = Color(0xFFF2F5F5))) {
                 Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF2E3B3E)) {
                     if (showSplash) X11SplashScreen() else X11Dashboard(
-                        status = status, details = details, busy = busy,
+                        status = status, details = details, deviceSettings = deviceSettings, busy = busy,
                         batteryPercent = batteryPercent, batteryCharging = batteryCharging,
                         batteryReading = batteryReading, onReadBattery = ::readBatteryOnce,
                         onScan = ::scanForReceiver,
@@ -227,6 +228,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 status = result.status
                 details = result.details
+                deviceSettings = result.settings
                 busy = false
             }
         }.apply { name = "X11-Usb-Command"; isDaemon = true; start() }
@@ -360,6 +362,7 @@ class MainActivity : ComponentActivity() {
 private fun X11Dashboard(
     status: String,
     details: String,
+    deviceSettings: X11DeviceSettings?,
     busy: Boolean,
     batteryPercent: Int,
     batteryCharging: Boolean,
@@ -395,6 +398,27 @@ private fun X11Dashboard(
             "Volume -" to "volume_down", "Silenciar" to "mute", "Página inicial" to "browser_home",
             "Voltar no navegador" to "browser_back", "Avançar no navegador" to "browser_forward"
         )
+        var currentPollingHz by remember { mutableStateOf<Int?>(null) }
+        LaunchedEffect(deviceSettings) {
+            val settings = deviceSettings ?: return@LaunchedEffect
+            settings.dpiStages?.takeIf { it.size == 6 }?.forEachIndexed { index, dpi ->
+                dpiValues[index] = dpi.toString()
+            }
+            settings.activeDpiStage?.takeIf { it in 1..6 }?.let { activeDpiStage = it }
+            settings.angleSnap?.let { angleSnap = it }
+            settings.rippleControl?.let { rippleControl = it }
+            settings.pollingRateHz?.let { currentPollingHz = it }
+            settings.lightingMode?.let { lightingMode = it }
+            settings.red?.let { red = it / 255f }
+            settings.green?.let { green = it / 255f }
+            settings.blue?.let { blue = it / 255f }
+            settings.speed?.let { speed = it.toFloat() }
+            settings.brightness?.let { brightness = it.toFloat() }
+            settings.debounce?.let { debounce = it.toFloat() }
+            settings.buttonActions?.takeIf { it.size == 5 }?.forEachIndexed { index, action ->
+                buttonActions[index] = action
+            }
+        }
         var expandedSection by remember { mutableStateOf("performance") }
 
         fun commitDpi(
@@ -526,6 +550,7 @@ private fun X11Dashboard(
                 if (expandedSection == "performance") {
 
                 Text("Polling rate (configuração do mouse)")
+                Text(currentPollingHz?.let { "Lido do mouse: $it Hz" } ?: "Polling rate ainda não identificado", color = Color(0xFFFF8585), style = MaterialTheme.typography.bodySmall)
                 Button(onClick = { onApplyPolling(125) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 125 Hz") }
                 Button(onClick = { onApplyPolling(250) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 250 Hz") }
                 Button(onClick = { onApplyPolling(500) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 500 Hz") }
@@ -813,6 +838,7 @@ private fun X11Dashboard(
                 if (expandedSection == "performance") {
 
                 Text("Polling rate (configuração do mouse)")
+                Text(currentPollingHz?.let { "Lido do mouse: $it Hz" } ?: "Polling rate ainda não identificado", color = Color(0xFFFF8585), style = MaterialTheme.typography.bodySmall)
                 Button(onClick = { onApplyPolling(125) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 125 Hz") }
                 Button(onClick = { onApplyPolling(250) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 250 Hz") }
                 Button(onClick = { onApplyPolling(500) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 500 Hz") }
