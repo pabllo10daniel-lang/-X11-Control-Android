@@ -67,7 +67,7 @@ class X11ProtocolReadbackTest {
 
     @Test
     fun decodesKnownFactoryLightingReportFixture() {
-        // Captured X11 factory-state layout documented by the upstream protocol.
+        // Known factory-state fixture built from fields documented by the upstream protocol.
         val report = byteArrayOf(
             0x05, 0x0F, 0x01, 0x00, 0x03, 0xA8.toByte(),
             0x00, 0xFF.toByte(), 0x00, 0x01, 0x04, 0x01, 0xAF.toByte(), 0x00, 0x00
