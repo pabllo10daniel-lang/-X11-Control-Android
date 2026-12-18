@@ -6,27 +6,7 @@ import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 
-data class X11DeviceSettings(
-    val dpiStages: List<Int>? = null,
-    val activeDpiStage: Int? = null,
-    val angleSnap: Boolean? = null,
-    val rippleControl: Boolean? = null,
-    val pollingRateHz: Int? = null,
-    val lightingMode: Int? = null,
-    val red: Int? = null,
-    val green: Int? = null,
-    val blue: Int? = null,
-    val speed: Int? = null,
-    val brightness: Int? = null,
-    val debounce: Int? = null,
-    val buttonActions: List<String>? = null
-)
-
-data class UsbInspectionResult(
-    val status: String,
-    val details: String,
-    val settings: X11DeviceSettings? = null
-)
+data class UsbInspectionResult(val status: String, val details: String)
 
 // 0.1.3: probe all HID interfaces without detaching Android's mouse driver.
 object X11UsbController {
@@ -73,31 +53,17 @@ object X11UsbController {
                     val polling = readFeature(connection, usbInterface, 0x06, 1)
                     val lighting = readFeature(connection, usbInterface, 0x05, 1)
                     val dpi = readFeature(connection, usbInterface, 0x04, 1)
-                    val buttonMap = readFeature(connection, usbInterface, 0x08, 1)
 
-                    val pollingValue = polling?.let(X11Protocol::parsePollingRate)
-                    val dpiValue = dpi?.let(X11Protocol::parseDpiSettings)
-                    val lightingValue = lighting?.let(X11Protocol::parseLightingSettings)
-                    val buttonActions = buttonMap?.let(X11Protocol::parseButtonMapping)
-                    val pollingHz = pollingValue?.let { "$it Hz" } ?: "não lido"
+                    val pollingHz = when (polling?.getOrNull(3)?.toInt()?.and(0xFF)) {
+                        0x08 -> "125 Hz"
+                        0x04 -> "250 Hz"
+                        0x02 -> "500 Hz"
+                        0x01 -> "1000 Hz"
+                        else -> "não lido"
+                    }
                     val dpiStages = dpi?.getOrNull(5)?.toInt()?.and(0xFF)
-                    val activeStage = dpiValue?.activeStage ?: dpi?.getOrNull(24)?.toInt()?.and(0xFF)
-                    val lightMode = lightingValue?.mode ?: lighting?.getOrNull(3)?.toInt()?.and(0xF0)?.ushr(4)
-                    val settings = X11DeviceSettings(
-                        dpiStages = dpiValue?.stages,
-                        activeDpiStage = dpiValue?.activeStage,
-                        angleSnap = dpiValue?.angleSnap,
-                        rippleControl = dpiValue?.rippleControl,
-                        pollingRateHz = pollingValue,
-                        lightingMode = lightingValue?.mode,
-                        red = lightingValue?.red,
-                        green = lightingValue?.green,
-                        blue = lightingValue?.blue,
-                        speed = lightingValue?.speed,
-                        brightness = lightingValue?.brightness,
-                        debounce = lightingValue?.debounce,
-                        buttonActions = buttonActions
-                    )
+                    val activeStage = dpi?.getOrNull(24)?.toInt()?.and(0xFF)
+                    val lightMode = lighting?.getOrNull(3)?.toInt()?.and(0xF0)?.ushr(4)
                     val modeName = when (lightMode) {
                         0 -> "Desligado"
                         1 -> "Fixo"
@@ -116,20 +82,10 @@ object X11UsbController {
                         appendLine("Estágios DPI habilitados (máscara): ${dpiStages?.let { "0x%02X".format(it) } ?: "não lido"}")
                         appendLine("Estágio DPI ativo: ${activeStage ?: "não lido"}")
                         appendLine("Iluminação: $modeName")
-                        dpiValue?.let {
-                            appendLine("DPI por estágio: ${it.stages.joinToString(", ")}")
-                            appendLine("Angle Snap: ${if (it.angleSnap) "Ligado" else "Desligado"}")
-                            appendLine("Ripple Control: ${if (it.rippleControl) "Ligado" else "Desligado"}")
-                        }
-                        lightingValue?.let {
-                            appendLine("RGB: R=${it.red} G=${it.green} B=${it.blue}")
-                            appendLine("Brilho: ${it.brightness}/8 · Velocidade: ${it.speed}/8 · Debounce: ${it.debounce}")
-                        }
-                        buttonActions?.let { appendLine("Mapeamento dos botões: ${it.joinToString()}") }
                         appendLine()
                         append("Leitura feita sem enviar comandos de alteração.")
                     }
-                return UsbInspectionResult("X11 identificado e leitura de configurações concluída.", report, settings)
+                return UsbInspectionResult("X11 identificado e leitura de configurações concluída.", report)
             }
 
             return UsbInspectionResult(

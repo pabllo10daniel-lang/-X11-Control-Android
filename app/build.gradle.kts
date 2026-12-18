@@ -21,8 +21,8 @@ android {
         applicationId = "com.pabllo.x11control"
         minSdk = 26
         targetSdk = 35
-        versionCode = 47
-        versionName = "0.2.37" // read back and synchronize mouse settings
+        versionCode = 45
+        versionName = "0.2.35" // animated battery level and visible dashboard panel
     }
 
     signingConfigs {
