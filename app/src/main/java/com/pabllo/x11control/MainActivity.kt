@@ -323,17 +323,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyLighting(mode: Int, rgb: List<Int>, speed: Int, brightness: Int, debounce: Int) {
+        // Quando a leitura inicial falha, ainda permitimos configurar a iluminação.
+        // Nesse caso são usados temporizadores conservadores explícitos (1 e 10 min),
+        // pois os valores atuais do mouse não puderam ser recuperados.
         val current = deviceLightingReadback
-        if (current == null) {
-            status = "Leia as configurações do mouse antes de alterar a iluminação."
-            return
-        }
         withAuthorizedX11 { device ->
             X11UsbController.setLighting(
                 usbManager, device, mode, rgb[0], rgb[1], rgb[2],
                 debounce, speed, brightness,
-                sleepMinutes = current.sleepMinutes,
-                deepSleepMinutes = current.deepSleepMinutes
+                sleepMinutes = current?.sleepMinutes ?: 1,
+                deepSleepMinutes = current?.deepSleepMinutes ?: 10
             )
         }
     }
@@ -457,6 +456,12 @@ private fun X11Dashboard(
             "Volume -" to "volume_down", "Silenciar" to "mute", "Página inicial" to "browser_home",
             "Voltar no navegador" to "browser_back", "Avançar no navegador" to "browser_forward"
         )
+        fun sendDpiOptions(nextAngleSnap: Boolean = angleSnap, nextRippleControl: Boolean = rippleControl) {
+            val parsed = dpiValues.map { it.toIntOrNull() }
+            if (parsed.all { it != null && it in 50..22000 }) {
+                onApplyDpi(parsed.filterNotNull(), activeDpiStage, nextAngleSnap, nextRippleControl)
+            }
+        }
         var expandedSection by remember { mutableStateOf("performance") }
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().background(Color(0xFF101216))
@@ -541,11 +546,17 @@ private fun X11Dashboard(
                 Text("Limite oficial do Attack Shark X11: 22.000 DPI.", color = Color(0xFFADB3BD), style = MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Text("Angle Snap")
-                    Switch(checked = angleSnap, onCheckedChange = { angleSnap = it }, enabled = !busy)
+                    Switch(checked = angleSnap, onCheckedChange = {
+                        angleSnap = it
+                        sendDpiOptions(nextAngleSnap = it)
+                    }, enabled = !busy)
                 }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Text("Ripple Control")
-                    Switch(checked = rippleControl, onCheckedChange = { rippleControl = it }, enabled = !busy)
+                    Switch(checked = rippleControl, onCheckedChange = {
+                        rippleControl = it
+                        sendDpiOptions(nextRippleControl = it)
+                    }, enabled = !busy)
                 }
                 Button(
                     onClick = {
@@ -673,7 +684,7 @@ private fun X11Dashboard(
                     )
                 }
 
-                Text(if (deviceLightingReadback == null) "Aguardando leitura real da iluminação..." else "Cores rápidas", style = MaterialTheme.typography.titleSmall)
+                Text(if (deviceLightingReadback == null) "Cores rápidas · leitura inicial indisponível" else "Cores rápidas", style = MaterialTheme.typography.titleSmall)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -690,7 +701,7 @@ private fun X11Dashboard(
                                 blue = color.blue
                                 sendLighting(r = color.red, g = color.green, b = color.blue)
                             },
-                            enabled = !busy && deviceLightingReadback != null,
+                            enabled = !busy,
                             color = color,
                             shape = androidx.compose.foundation.shape.CircleShape,
                             modifier = Modifier.weight(1f).size(30.dp)
@@ -709,7 +720,7 @@ private fun X11Dashboard(
                                 lightingMode = index
                                 sendLighting(mode = index)
                             },
-                            enabled = !busy && deviceLightingReadback != null
+                            enabled = !busy
                         )
                         Text(name)
                     }
@@ -726,7 +737,7 @@ private fun X11Dashboard(
                     onValueChangeFinished = { sendLighting(currentBrightness = brightness) },
                     valueRange = 1f..8f,
                     steps = 6,
-                    enabled = !busy && deviceLightingReadback != null && (lightingMode == 1 || lightingMode == 5)
+                    enabled = !busy && (lightingMode == 1 || lightingMode == 5)
                 )
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -755,7 +766,7 @@ private fun X11Dashboard(
                     enabled = !busy && deviceLightingReadback != null
                 )
                 Text(
-                    "As cores, os efeitos e os ajustes são enviados automaticamente ao mouse. Não é necessário botão Aplicar.",
+                    "As cores, os efeitos e os ajustes são enviados automaticamente ao mouse. Se a leitura inicial falhou, os temporizadores usados serão 1 e 10 minutos.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFFC2B0B2)
                 )
