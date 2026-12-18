@@ -436,6 +436,7 @@ private fun X11Dashboard(
                 }
                 if (expandedSection == "performance") {
 
+                Text("Polling rate atual: " + if (devicePollingRate > 0) "$devicePollingRate Hz" else "Não foi possível ler", color = Color(0xFFFF8585), style = MaterialTheme.typography.bodyMedium)
                 Text("Polling rate (configuração do mouse)")
                 Button(onClick = { onApplyPolling(125) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 125 Hz") }
                 Button(onClick = { onApplyPolling(250) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 250 Hz") }
@@ -481,7 +482,7 @@ private fun X11Dashboard(
                                 dpiValues[index] = snappedDpi.coerceIn(50, 22000).toString()
                             },
                             valueRange = 50f..22000f,
-                            enabled = !busy,
+                            enabled = !busy && value.toIntOrNull() != null,
                             steps = 0
                         )
                     }
@@ -489,11 +490,11 @@ private fun X11Dashboard(
                 Text("Limite oficial do Attack Shark X11: 22.000 DPI.", color = Color(0xFFADB3BD), style = MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Text("Angle Snap")
-                    Switch(checked = angleSnap, onCheckedChange = { angleSnap = it }, enabled = !busy)
+                    Switch(checked = angleSnap, onCheckedChange = { angleSnap = it }, enabled = !busy && deviceAngleSnap != null)
                 }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Text("Ripple Control")
-                    Switch(checked = rippleControl, onCheckedChange = { rippleControl = it }, enabled = !busy)
+                    Switch(checked = rippleControl, onCheckedChange = { rippleControl = it }, enabled = !busy && deviceRippleControl != null)
                 }
                 Button(
                     onClick = {
