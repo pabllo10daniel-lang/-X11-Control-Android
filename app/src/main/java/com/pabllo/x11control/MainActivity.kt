@@ -566,7 +566,7 @@ private fun X11Dashboard(
                 Text("ESTÁGIOS DE DPI", color = Color(0xFFE8EEEE), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.2.sp)
                 Text("Arraste a barra para ajustar a DPI. O valor fica sempre visível e é enviado ao soltar.", style = MaterialTheme.typography.bodySmall)
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(326.dp),
+                    modifier = Modifier.fillMaxWidth().height(376.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -579,7 +579,7 @@ private fun X11Dashboard(
                             Text("${index + 1}", color = if (activeDpiStage == index + 1) Color(0xFFFF5962) else Color(0xFF9EACAE), fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                             Text("${value} DPI", color = Color.White, fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
                             Box(
-                                modifier = Modifier.width(52.dp).height(250.dp),
+                                modifier = Modifier.width(56.dp).height(300.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Slider(
@@ -589,7 +589,7 @@ private fun X11Dashboard(
                                     valueRange = 50f..22000f,
                                     enabled = !busy,
                                     steps = 0,
-                                    modifier = Modifier.width(250.dp).height(48.dp).graphicsLayer { rotationZ = -90f }
+                                    modifier = Modifier.width(300.dp).height(48.dp).graphicsLayer { rotationZ = -90f }
                                 )
                             }
                             Box(
@@ -948,8 +948,9 @@ private fun X11Dashboard(
                     currentBrightness: Float = brightness,
                     currentDebounce: Float = debounce
                 ) {
+                    val confirmedMode = mode ?: return
                     onApplyLighting(
-                        mode,
+                        confirmedMode,
                         listOf((r * 255).toInt(), (g * 255).toInt(), (b * 255).toInt()),
                         currentSpeed.toInt(),
                         currentBrightness.toInt(),
