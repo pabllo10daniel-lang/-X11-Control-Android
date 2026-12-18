@@ -1,0 +1,45 @@
+package com.pabllo.x11control
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
+import org.junit.Test
+
+class X11ProtocolReadbackTest {
+    @Test
+    fun decodesSixDpiStagesIncludingHighRange() {
+        val expected = listOf(400, 1600, 2400, 3200, 5000, 22000)
+        val colors = List(6) { intArrayOf(20, 40, 60) }
+        val report = X11Protocol.dpiReport(expected, 6, angleSnap = true, rippleControl = false, stageColors = colors)
+
+        val decoded = X11Protocol.decodeDpiReadback(report)
+
+        assertNotNull(decoded)
+        assertEquals(expected, decoded!!.stages)
+        assertEquals(6, decoded.activeStage)
+        assertEquals(true, decoded.angleSnap)
+        assertEquals(false, decoded.rippleControl)
+    }
+
+    @Test
+    fun rejectsDpiReportWithInvalidChecksum() {
+        val report = X11Protocol.dpiReport(
+            listOf(800, 1600, 2400, 3200, 5000, 22000),
+            2,
+            angleSnap = false,
+            rippleControl = false,
+            stageColors = List(6) { intArrayOf(0, 255, 0) }
+        )
+        report[10] = (report[10].toInt() xor 0x01).toByte()
+
+        assertNull(X11Protocol.decodeDpiReadback(report))
+    }
+
+    @Test
+    fun decodesPollingRates() {
+        assertEquals(125, X11Protocol.decodePollingRate(X11Protocol.pollingReport(125)))
+        assertEquals(250, X11Protocol.decodePollingRate(X11Protocol.pollingReport(250)))
+        assertEquals(500, X11Protocol.decodePollingRate(X11Protocol.pollingReport(500)))
+        assertEquals(1000, X11Protocol.decodePollingRate(X11Protocol.pollingReport(1000)))
+    }
+}
