@@ -411,8 +411,10 @@ private fun X11Dashboard(
     onApplyButtonMapping: (List<String>) -> Unit
 ) {
             var diagnosticExpanded by remember { mutableStateOf(false) }
-        val dpiValues = remember { mutableStateListOf("—", "—", "—", "—", "—", "—") }
-        var activeDpiStage by remember { mutableIntStateOf(1) }
+        // Preset editável de segurança: a falha de leitura não deve bloquear os controles.
+        // Estes valores são apenas uma referência e nunca são apresentados como leitura real.
+        val dpiValues = remember { mutableStateListOf("800", "1600", "2400", "3200", "5000", "22000") }
+        var activeDpiStage by remember { mutableIntStateOf(2) }
         var angleSnap by remember { mutableStateOf(false) }
         var rippleControl by remember { mutableStateOf(false) }
         var lightingMode by remember { mutableIntStateOf(1) }
@@ -487,6 +489,13 @@ private fun X11Dashboard(
                 Text("A confirmação aparece no resultado: ACK recebido + leitura do relatório 0x06 igual ao valor enviado.", style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
                 Text("Seis estágios de DPI · máximo 22.000", style = MaterialTheme.typography.titleSmall)
+                if (deviceDpiStages == null) {
+                    Text(
+                        "Não foi possível ler os valores atuais. Os números abaixo são apenas valores iniciais editáveis; ao aplicar, os seis estágios serão gravados no mouse.",
+                        color = Color(0xFFFFC857),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
                 Text("Selecione qual estágio ficará ativo no mouse:", style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     (1..6).forEach { stage ->
@@ -532,11 +541,11 @@ private fun X11Dashboard(
                 Text("Limite oficial do Attack Shark X11: 22.000 DPI.", color = Color(0xFFADB3BD), style = MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Text("Angle Snap")
-                    Switch(checked = angleSnap, onCheckedChange = { angleSnap = it }, enabled = !busy && deviceAngleSnap != null)
+                    Switch(checked = angleSnap, onCheckedChange = { angleSnap = it }, enabled = !busy)
                 }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Text("Ripple Control")
-                    Switch(checked = rippleControl, onCheckedChange = { rippleControl = it }, enabled = !busy && deviceRippleControl != null)
+                    Switch(checked = rippleControl, onCheckedChange = { rippleControl = it }, enabled = !busy)
                 }
                 Button(
                     onClick = {
