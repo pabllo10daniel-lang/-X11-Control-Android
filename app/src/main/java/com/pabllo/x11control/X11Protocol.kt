@@ -22,6 +22,39 @@ object X11Protocol {
         118,119,121,122,123,124,125,127,128,129,130,131,132,134,135,136,137,138,139,141
     )
 
+    data class DpiReadback(val stages: List<Int>, val activeStage: Int, val angleSnap: Boolean, val rippleControl: Boolean)
+    /** Decode a wireless X11 DPI report. Invalid data is never guessed. */
+    fun decodeDpiReadback(report: ByteArray): DpiReadback? {
+        if (report.size < 56 || (report[0].toInt() and 0xFF) != 0x04 || (report[1].toInt() and 0xFF) != 0x38 || (report[2].toInt() and 0xFF) != 0x01) return null
+        var sum = 0
+        for (i in 3..49) sum = (sum + (report[i].toInt() and 0xFF)) and 0xFFFF
+        val expected = ((report[50].toInt() and 0xFF) shl 8) or (report[51].toInt() and 0xFF)
+        if (sum != expected) return null
+        val mask = report[5].toInt() and 0xFF
+        val count = Integer.bitCount(mask)
+        if (count !in 1..6 || mask != (1 shl count) - 1) return null
+        val active = report[24].toInt() and 0xFF
+        if (active !in 1..count) return null
+        val highMask = report[6].toInt() and 0xFF
+        val values = mutableListOf<Int>()
+        for (i in 0 until count) {
+            val code = report[8 + i].toInt() and 0xFF
+            val high = report[16 + i].toInt() and 0xFF
+            val step = if ((highMask and (1 shl i)) != 0) kotlin.math.round(code * 170.2 / 100.0 + 100.0).toInt() else {
+                val index = sensorCodes.indexOf(code)
+                if (index < 0 || high !in 0..1) return null
+                index
+            }
+            val dpi = if (step <= 200) step * 50 else (step - 100) * 100
+            if (dpi !in 50..22000) return null
+            values += dpi
+        }
+        return DpiReadback(values, active, (report[3].toInt() and 1) != 0, (report[4].toInt() and 1) != 0)
+    }
+    fun decodePollingRate(report: ByteArray): Int? {
+        if (report.size < 5 || (report[0].toInt() and 0xFF) != 0x06 || (report[1].toInt() and 0xFF) != 0x09) return null
+        return when (report[3].toInt() and 0xFF) { 0x08 -> 125; 0x04 -> 250; 0x02 -> 500; 0x01 -> 1000; else -> null }
+    }
     fun pollingReport(hz: Int): ByteArray {
         val code = when (hz) {
             125 -> 0x08

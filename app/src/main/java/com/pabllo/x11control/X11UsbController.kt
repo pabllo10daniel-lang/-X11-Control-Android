@@ -54,37 +54,28 @@ object X11UsbController {
                     val lighting = readFeature(connection, usbInterface, 0x05, 1)
                     val dpi = readFeature(connection, usbInterface, 0x04, 1)
 
-                    val pollingHz = when (polling?.getOrNull(3)?.toInt()?.and(0xFF)) {
-                        0x08 -> "125 Hz"
-                        0x04 -> "250 Hz"
-                        0x02 -> "500 Hz"
-                        0x01 -> "1000 Hz"
-                        else -> "não lido"
-                    }
-                    val dpiStages = dpi?.getOrNull(5)?.toInt()?.and(0xFF)
-                    val activeStage = dpi?.getOrNull(24)?.toInt()?.and(0xFF)
+                    val pollingHz = polling?.let { X11Protocol.decodePollingRate(it) }
+                    val dpiState = dpi?.let { X11Protocol.decodeDpiReadback(it) }
                     val lightMode = lighting?.getOrNull(3)?.toInt()?.and(0xF0)?.ushr(4)
                     val modeName = when (lightMode) {
-                        0 -> "Desligado"
-                        1 -> "Fixo"
-                        2 -> "Respiração"
-                        3 -> "Neon"
-                        4 -> "Ciclo de cores"
-                        5 -> "DPI fixo"
-                        6 -> "DPI respirando"
-                        else -> "não lido"
+                        0 -> "Desligado"; 1 -> "Fixo"; 2 -> "Respiração"; 3 -> "Neon"
+                        4 -> "Ciclo de cores"; 5 -> "DPI fixo"; 6 -> "DPI respirando"
+                        else -> "Não foi possível identificar"
                     }
-
                     val report = buildString {
                         appendLine("Mouse Attack Shark X11 identificado.")
-                        appendLine("Polling rate: $pollingHz")
-                        appendLine("Estágios de DPI: ${if (dpiStages == null) "Não foi possível ler" else "Leitura recebida"}")
-                        appendLine("Estágio ativo: ${activeStage?.let { "Estágio $it" } ?: "Não foi possível identificar"}")
+                        appendLine("Polling rate: " + (pollingHz?.let { it.toString() + " Hz" } ?: "Não foi possível ler"))
+                        if (dpiState == null) appendLine("DPI: Não foi possível ler as configurações atuais.")
+                        else {
+                            appendLine("Estágios DPI: " + dpiState.stages.joinToString(" / "))
+                            appendLine("DPI ativo: " + dpiState.stages[dpiState.activeStage - 1] + " (estágio " + dpiState.activeStage + ")")
+                            appendLine("Angle Snap: " + if (dpiState.angleSnap) "Ativado" else "Desativado")
+                            appendLine("Ripple Control: " + if (dpiState.rippleControl) "Ativado" else "Desativado")
+                        }
                         appendLine("Iluminação: $modeName")
                         appendLine()
                         append("Leitura realizada sem alterar as configurações do mouse.")
-                    }
-                return UsbInspectionResult("X11 identificado e leitura de configurações concluída.", report)
+                    }                return UsbInspectionResult("X11 identificado e leitura de configurações concluída.", report)
             }
 
             return UsbInspectionResult(
