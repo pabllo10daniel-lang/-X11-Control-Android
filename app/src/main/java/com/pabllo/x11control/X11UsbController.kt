@@ -24,78 +24,85 @@ object X11UsbController {
         val connection = manager.openDevice(device)
             ?: return UsbInspectionResult("Não foi possível abrir o dispositivo USB.", "O Android não concedeu acesso à interface USB.")
 
-        try {
-            val candidates = (0 until device.interfaceCount)
-                .map { device.getInterface(it) }
-                .filter { it.interfaceClass == UsbConstants.USB_CLASS_HID }
-
-            if (candidates.isEmpty()) {
-                return UsbInspectionResult(
-                    "Não foi possível identificar o Attack Shark X11.",
-                    "O receptor foi detectado, mas o Android não disponibilizou a comunicação necessária. Confira a conexão OTG e tente novamente."
-                )
+        val configInterface = (0 until device.interfaceCount)
+            .map { device.getInterface(it) }
+            .firstOrNull { it.id == 2 && it.interfaceClass == UsbConstants.USB_CLASS_HID }
+            ?: run {
+                connection.close()
+                return UsbInspectionResult("Interface de configuração não encontrada.", describeInterfaces(device))
             }
 
-            val attempts = mutableListOf<String>()
-            for (usbInterface in candidates) {
-                // Feature reports usam endpoint de controle 0 (EP0). Não reservar
-                // a interface HID: o Android pode estar usando-a para o cursor.
-                // Control transfers em EP0 não exigem claimInterface().
-                // Identificação passiva pela resposta do relatório 0x0B.
-                val version = readFeature(connection, usbInterface, 0x0B, 0)
-                if (version == null ||
-                    version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
-                    version.getOrNull(2)?.toInt()?.and(0xFF) != 0x55) {
-                    attempts += "Interface ${usbInterface.id}: relatório 0x0B não validou. $lastTransportDiagnostic"
-                    continue
+        try {
+            // A identificação do modelo é passiva: o receptor envia eventos 03 55 ...
+            // O relatório 0x0B é versão de firmware, não model ID; não o consultamos aqui.
+            if (!connection.claimInterface(configInterface, true)) {
+                return UsbInspectionResult("Não foi possível acessar a interface do X11.", "A interface HID 2 não pôde ser reservada para uma leitura curta.")
+            }
+            try {
+                val input = (0 until configInterface.endpointCount)
+                    .map { configInterface.getEndpoint(it) }
+                    .firstOrNull { it.direction == UsbConstants.USB_DIR_IN && it.type == UsbConstants.USB_ENDPOINT_XFER_INT }
+                    ?: return UsbInspectionResult("Entrada do mouse não encontrada.", "A interface HID 2 não expôs o canal de eventos esperado.")
+
+                val packet = ByteArray(maxOf(input.maxPacketSize, 8))
+                var identified = false
+                repeat(3) {
+                    if (!identified) {
+                        val count = connection.bulkTransfer(input, packet, packet.size, 1000)
+                        if (count >= 2 && X11Protocol.isX11InputReport(packet.copyOf(count))) {
+                            identified = true
+                        }
+                    }
+                }
+                if (!identified) {
+                    return UsbInspectionResult(
+                        "Não foi possível confirmar o modelo Attack Shark X11.",
+                        "O receptor foi encontrado, mas não chegou um evento de identificação 03 55 durante a leitura. Acorde o mouse e tente novamente."
+                    )
                 }
 
-                    val polling = readFeature(connection, usbInterface, 0x06, 1)
-                    val lighting = readFeature(connection, usbInterface, 0x05, 1)
-                    val dpi = readFeature(connection, usbInterface, 0x04, 1)
+                val polling = readFeature(connection, configInterface, 0x06, 1)
+                val lighting = readFeature(connection, configInterface, 0x05, 1)
+                val dpi = readFeature(connection, configInterface, 0x04, 1)
 
-                    val pollingHz = polling?.let { X11Protocol.decodePollingRate(it) }
-                    val dpiState = dpi?.let { X11Protocol.decodeDpiReadback(it) }
-                    val lightingState = lighting?.let { X11Protocol.decodeLightingReadback(it) }
-                    val modeName = when (lightingState?.mode) {
-                        0 -> "Desligado"; 1 -> "Fixo"; 2 -> "Respiração"; 3 -> "Neon"
-                        4 -> "Ciclo de cores"; 5 -> "DPI fixo"; 6 -> "DPI respirando"
-                        else -> "Não foi possível ler"
+                val pollingHz = polling?.let { X11Protocol.decodePollingRate(it) }
+                val dpiState = dpi?.let { X11Protocol.decodeDpiReadback(it) }
+                val lightingState = lighting?.let { X11Protocol.decodeLightingReadback(it) }
+                val modeName = when (lightingState?.mode) {
+                    0 -> "Desligado"; 1 -> "Fixo"; 2 -> "Respiração"; 3 -> "Neon"
+                    4 -> "Ciclo de cores"; 5 -> "DPI fixo"; 6 -> "DPI respirando"
+                    else -> "Não foi possível ler"
+                }
+                val report = buildString {
+                    appendLine("Mouse Attack Shark X11 identificado pelo evento HID 03 55.")
+                    appendLine("Polling rate: " + (pollingHz?.let { it.toString() + " Hz" } ?: "Não foi possível ler"))
+                    if (dpiState == null) appendLine("DPI: Não foi possível ler as configurações atuais.")
+                    else {
+                        appendLine("Estágios DPI: " + dpiState.stages.joinToString(" / "))
+                        appendLine("DPI ativo: " + dpiState.stages[dpiState.activeStage - 1] + " (estágio " + dpiState.activeStage + ")")
+                        appendLine("Angle Snap: " + if (dpiState.angleSnap) "Ativado" else "Desativado")
+                        appendLine("Ripple Control: " + if (dpiState.rippleControl) "Ativado" else "Desativado")
                     }
-                    val report = buildString {
-                        appendLine("Mouse Attack Shark X11 identificado.")
-                        appendLine("Polling rate: " + (pollingHz?.let { it.toString() + " Hz" } ?: "Não foi possível ler"))
-                        if (dpiState == null) appendLine("DPI: Não foi possível ler as configurações atuais.")
-                        else {
-                            appendLine("Estágios DPI: " + dpiState.stages.joinToString(" / "))
-                            appendLine("DPI ativo: " + dpiState.stages[dpiState.activeStage - 1] + " (estágio " + dpiState.activeStage + ")")
-                            appendLine("Angle Snap: " + if (dpiState.angleSnap) "Ativado" else "Desativado")
-                            appendLine("Ripple Control: " + if (dpiState.rippleControl) "Ativado" else "Desativado")
-                        }
-                        appendLine("Iluminação: $modeName")
-                        if (lightingState == null) appendLine("Cor e ajustes da iluminação: Não foi possível ler.")
-                        else {
-                            appendLine("Cor RGB: ${lightingState.red}, ${lightingState.green}, ${lightingState.blue}")
-                            appendLine("Brilho: ${lightingState.brightness}/8 · Velocidade: ${lightingState.speed}/8")
-                            appendLine("Debounce: ${lightingState.debounce} ms · Suspensão: ${lightingState.sleepMinutes} min · Suspensão profunda: ${lightingState.deepSleepMinutes} min")
-                        }
-                        appendLine()
-                        append("Leitura realizada sem alterar as configurações do mouse.")
+                    appendLine("Iluminação: $modeName")
+                    if (lightingState == null) appendLine("Cor e ajustes da iluminação: Não foi possível ler.")
+                    else {
+                        appendLine("Cor RGB: ${lightingState.red}, ${lightingState.green}, ${lightingState.blue}")
+                        appendLine("Brilho: ${lightingState.brightness}/8 · Velocidade: ${lightingState.speed}/8")
+                        appendLine("Debounce: ${lightingState.debounce} ms · Suspensão: ${lightingState.sleepMinutes} min · Suspensão profunda: ${lightingState.deepSleepMinutes} min")
                     }
+                    appendLine()
+                    append("Leitura realizada sem enviar comandos de alteração.")
+                }
                 val completeReadback = pollingHz != null && dpiState != null && lightingState != null
                 val inspectionStatus = if (completeReadback) "Attack Shark X11 identificado. Configurações lidas." else "Attack Shark X11 identificado, mas algumas configurações não puderam ser lidas."
                 return UsbInspectionResult(inspectionStatus, report, dpiState?.stages, dpiState?.activeStage, dpiState?.angleSnap, dpiState?.rippleControl, pollingHz, lightingState)
+            } finally {
+                try { connection.releaseInterface(configInterface) } catch (_: Exception) {}
             }
-
-            return UsbInspectionResult(
-                "Não foi possível identificar o Attack Shark X11.",
-                "O receptor foi detectado, mas não respondeu à verificação do mouse. Desconecte e conecte novamente o receptor e tente outra vez."
-            )
         } finally {
             connection.close()
         }
     }
-
 
     fun setPollingRate(manager: UsbManager, device: UsbDevice, hz: Int): UsbInspectionResult {
         val report = try {
