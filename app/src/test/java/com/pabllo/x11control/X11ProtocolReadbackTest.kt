@@ -50,6 +50,29 @@ class X11ProtocolReadbackTest {
     }
 
     @Test
+    fun decodesLightingReportAndRgbValues() {
+        val report = X11Protocol.lightingReport(1, 6, 7, 12, 128, 240, 5, 30, 4)
+        val decoded = X11Protocol.decodeLightingReadback(report)
+        assertNotNull(decoded)
+        assertEquals(1, decoded!!.mode)
+        assertEquals(6, decoded.speed)
+        assertEquals(7, decoded.brightness)
+        assertEquals(12, decoded.red)
+        assertEquals(128, decoded.green)
+        assertEquals(240, decoded.blue)
+        assertEquals(5, decoded.sleepMinutes)
+        assertEquals(30, decoded.deepSleepMinutes)
+        assertEquals(4, decoded.debounce)
+    }
+
+    @Test
+    fun rejectsLightingReportWithInvalidChecksum() {
+        val report = X11Protocol.lightingReport(1, 6, 8, 0, 255, 0, 1, 10, 4)
+        report[8] = (report[8].toInt() xor 1).toByte()
+        assertNull(X11Protocol.decodeLightingReadback(report))
+    }
+
+    @Test
     fun decodesPollingRates() {
         assertEquals(125, X11Protocol.decodePollingRate(X11Protocol.pollingReport(125)))
         assertEquals(250, X11Protocol.decodePollingRate(X11Protocol.pollingReport(250)))
