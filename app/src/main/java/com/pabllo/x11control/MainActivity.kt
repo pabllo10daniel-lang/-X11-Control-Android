@@ -681,7 +681,7 @@ private fun X11Dashboard(
                                 blue = color.blue
                                 sendLighting(r = color.red, g = color.green, b = color.blue)
                             },
-                            enabled = !busy && deviceLightingReadback != null && (lightingMode == 1 || lightingMode == 5),
+                            enabled = !busy && deviceLightingReadback != null,
                             color = color,
                             shape = androidx.compose.foundation.shape.CircleShape,
                             modifier = Modifier.weight(1f).size(30.dp)
@@ -700,7 +700,7 @@ private fun X11Dashboard(
                                 lightingMode = index
                                 sendLighting(mode = index)
                             },
-                            enabled = !busy && deviceLightingReadback != null && deviceLightingReadback != null
+                            enabled = !busy && deviceLightingReadback != null
                         )
                         Text(name)
                     }
@@ -717,7 +717,7 @@ private fun X11Dashboard(
                     onValueChangeFinished = { sendLighting(currentBrightness = brightness) },
                     valueRange = 1f..8f,
                     steps = 6,
-                    enabled = !busy && deviceLightingReadback != null && deviceLightingReadback != null
+                    enabled = !busy && deviceLightingReadback != null && (lightingMode == 1 || lightingMode == 5)
                 )
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1026,7 +1026,7 @@ private fun X11Dashboard(
                     onValueChangeFinished = { sendLighting(currentBrightness = brightness) },
                     valueRange = 1f..8f,
                     steps = 6,
-                    enabled = !busy && deviceLightingReadback != null
+                    enabled = !busy && deviceLightingReadback != null && (lightingMode == 1 || lightingMode == 5)
                 )
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
