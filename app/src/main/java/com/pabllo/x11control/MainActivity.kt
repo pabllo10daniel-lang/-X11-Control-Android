@@ -377,14 +377,14 @@ private fun X11Dashboard(
     onApplyButtonMapping: (List<String>) -> Unit
 ) {
             var diagnosticExpanded by remember { mutableStateOf(false) }
-        val dpiValues = remember { mutableStateListOf("800", "1600", "2400", "3200", "5000", "22000") }
-        var activeDpiStage by remember { mutableIntStateOf(2) }
+        val dpiValues = remember { mutableStateListOf("", "", "", "", "", "") }
+        var activeDpiStage by remember { mutableIntStateOf(0) }
         var angleSnap by remember { mutableStateOf(false) }
         var rippleControl by remember { mutableStateOf(false) }
         var lightingMode by remember { mutableStateOf<Int?>(null) }
-        var red by remember { mutableFloatStateOf(0f) }
-        var green by remember { mutableFloatStateOf(1f) }
-        var blue by remember { mutableFloatStateOf(0f) }
+        var red by remember { mutableFloatStateOf(0.5f) }
+        var green by remember { mutableFloatStateOf(0.5f) }
+        var blue by remember { mutableFloatStateOf(0.5f) }
         var speed by remember { mutableFloatStateOf(6f) }
         var brightness by remember { mutableFloatStateOf(8f) }
         var debounce by remember { mutableFloatStateOf(4f) }
@@ -402,7 +402,17 @@ private fun X11Dashboard(
         )
         var currentPollingHz by remember { mutableStateOf<Int?>(null) }
         LaunchedEffect(deviceSettings) {
-            val settings = deviceSettings ?: return@LaunchedEffect
+            val settings = deviceSettings
+            if (settings == null) {
+                dpiValues.indices.forEach { dpiValues[it] = "" }
+                activeDpiStage = 0
+                angleSnap = false
+                rippleControl = false
+                lightingMode = null
+                red = 0.5f; green = 0.5f; blue = 0.5f
+                currentPollingHz = null
+                return@LaunchedEffect
+            }
             settings.dpiStages?.takeIf { it.size == 6 }?.forEachIndexed { index, dpi ->
                 dpiValues[index] = dpi.toString()
             }
@@ -577,7 +587,7 @@ private fun X11Dashboard(
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text("${index + 1}", color = if (activeDpiStage == index + 1) Color(0xFFFF5962) else Color(0xFF9EACAE), fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                            Text("${value} DPI", color = Color.White, fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
+                            Text(value.toIntOrNull()?.let { "$it DPI" } ?: "Não identificado", color = if (value.toIntOrNull() != null) Color.White else Color(0xFFFFC36B), fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
                             Box(
                                 modifier = Modifier.width(56.dp).height(300.dp),
                                 contentAlignment = Alignment.Center
@@ -587,7 +597,7 @@ private fun X11Dashboard(
                                     onValueChange = { dpiValues[index] = snapDpi(it.toInt()).toString() },
                                     onValueChangeFinished = { commitDpi() },
                                     valueRange = 50f..22000f,
-                                    enabled = !busy,
+                                    enabled = !busy && value.toIntOrNull() != null,
                                     steps = 0,
                                     modifier = Modifier.width(300.dp).height(48.dp).graphicsLayer { rotationZ = -90f }
                                 )

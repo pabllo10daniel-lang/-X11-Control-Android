@@ -82,7 +82,7 @@ object X11UsbController {
                     val pollingHz = pollingValue?.let { "$it Hz" } ?: "não lido"
                     val dpiStages = dpi?.getOrNull(5)?.toInt()?.and(0xFF)
                     val activeStage = dpiValue?.activeStage ?: dpi?.getOrNull(24)?.toInt()?.and(0xFF)
-                    val lightMode = lightingValue?.mode ?: lighting?.getOrNull(3)?.toInt()?.and(0xF0)?.ushr(4)
+                    val lightMode = lightingValue?.mode
                     val settings = X11DeviceSettings(
                         dpiStages = dpiValue?.stages,
                         activeDpiStage = dpiValue?.activeStage,
