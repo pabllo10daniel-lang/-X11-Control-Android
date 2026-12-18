@@ -216,6 +216,12 @@ object X11Protocol {
         return report
     }
 
+    /** Passive model identification from the receiver's spontaneous HID input event. */
+    fun isX11InputReport(report: ByteArray): Boolean =
+        report.size >= 2 &&
+            (report[0].toInt() and 0xFF) == 0x03 &&
+            (report[1].toInt() and 0xFF) == 0x55
+
     fun parseBatteryEvent(report: ByteArray): Pair<Int, Boolean>? {
         if (report.size < 5 || (report[0].toInt() and 0xFF) != 0x03 ||
             (report[1].toInt() and 0xFF) != 0x55) return null
