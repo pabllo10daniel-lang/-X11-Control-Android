@@ -22,6 +22,20 @@ class X11ProtocolReadbackTest {
     }
 
     @Test
+    fun decodesHighDpiSensorCodeRanges() {
+        val expected = listOf(400, 10100, 11000, 15000, 20000, 22000)
+        val report = X11Protocol.dpiReport(
+            expected,
+            6,
+            angleSnap = false,
+            rippleControl = true,
+            stageColors = List(6) { intArrayOf(10, 20, 30) }
+        )
+
+        assertEquals(expected, X11Protocol.decodeDpiReadback(report)?.stages)
+    }
+
+    @Test
     fun rejectsDpiReportWithInvalidChecksum() {
         val report = X11Protocol.dpiReport(
             listOf(800, 1600, 2400, 3200, 5000, 22000),
