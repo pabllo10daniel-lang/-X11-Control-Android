@@ -6,7 +6,7 @@ import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 
-data class UsbInspectionResult(val status: String, val details: String, val dpiStages: List<Int>? = null, val activeDpiStage: Int? = null, val angleSnap: Boolean? = null, val rippleControl: Boolean? = null, val pollingRate: Int? = null)
+data class UsbInspectionResult(val status: String, val details: String, val dpiStages: List<Int>? = null, val activeDpiStage: Int? = null, val angleSnap: Boolean? = null, val rippleControl: Boolean? = null, val pollingRate: Int? = null, val lighting: X11Protocol.LightingReadback? = null)
 
 // 0.1.3: probe all HID interfaces without detaching Android's mouse driver.
 object X11UsbController {
@@ -56,11 +56,11 @@ object X11UsbController {
 
                     val pollingHz = polling?.let { X11Protocol.decodePollingRate(it) }
                     val dpiState = dpi?.let { X11Protocol.decodeDpiReadback(it) }
-                    val lightMode = lighting?.getOrNull(3)?.toInt()?.and(0xF0)?.ushr(4)
-                    val modeName = when (lightMode) {
+                    val lightingState = lighting?.let { X11Protocol.decodeLightingReadback(it) }
+                    val modeName = when (lightingState?.mode) {
                         0 -> "Desligado"; 1 -> "Fixo"; 2 -> "Respiração"; 3 -> "Neon"
                         4 -> "Ciclo de cores"; 5 -> "DPI fixo"; 6 -> "DPI respirando"
-                        else -> "Não foi possível identificar"
+                        else -> "Não foi possível ler"
                     }
                     val report = buildString {
                         appendLine("Mouse Attack Shark X11 identificado.")
@@ -73,10 +73,16 @@ object X11UsbController {
                             appendLine("Ripple Control: " + if (dpiState.rippleControl) "Ativado" else "Desativado")
                         }
                         appendLine("Iluminação: $modeName")
+                        if (lightingState == null) appendLine("Cor e ajustes da iluminação: Não foi possível ler.")
+                        else {
+                            appendLine("Cor RGB: ${lightingState.red}, ${lightingState.green}, ${lightingState.blue}")
+                            appendLine("Brilho: ${lightingState.brightness}/8 · Velocidade: ${lightingState.speed}/8")
+                            appendLine("Debounce: ${lightingState.debounce} ms · Suspensão: ${lightingState.sleepMinutes} min")
+                        }
                         appendLine()
                         append("Leitura realizada sem alterar as configurações do mouse.")
                     }
-                return UsbInspectionResult("X11 identificado e leitura de configurações concluída.", report, dpiState?.stages, dpiState?.activeStage, dpiState?.angleSnap, dpiState?.rippleControl, pollingHz)
+                return UsbInspectionResult("X11 identificado e leitura de configurações concluída.", report, dpiState?.stages, dpiState?.activeStage, dpiState?.angleSnap, dpiState?.rippleControl, pollingHz, lightingState)
             }
 
             return UsbInspectionResult(
