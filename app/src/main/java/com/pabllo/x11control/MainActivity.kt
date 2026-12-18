@@ -170,15 +170,11 @@ class MainActivity : ComponentActivity() {
 
         if (supported == null) {
             status = "USB detectado, mas não corresponde ao identificador conhecido do X11."
-            details = devices.joinToString("\n") {
-                "%04X:%04X — %s".format(it.vendorId, it.productId, it.productName ?: it.deviceName)
-            }
+            details = "O dispositivo USB conectado não foi reconhecido como o receptor do Attack Shark X11. Confira se o receptor correto está conectado."
             return
         }
 
-        details = "Dispositivo: %04X:%04X\nInterfaces USB: %d".format(
-            supported.vendorId, supported.productId, supported.interfaceCount
-        )
+        details = "Receptor encontrado. Verificando se o mouse Attack Shark X11 responde..."
         if (usbManager.hasPermission(supported)) {
             inspectDevice(supported)
         } else {
@@ -701,7 +697,7 @@ private fun X11Dashboard(
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("DIAGNÓSTICO USB", color = Color(0xFF7DD3FC), style = MaterialTheme.typography.titleSmall, letterSpacing = 1.sp)
                         Text(
-                            if (diagnosticExpanded) "Informações técnicas do receptor" else "Toque para consultar os detalhes da conexão",
+                            if (diagnosticExpanded) "Resultado da verificação do mouse" else "Toque para ver o resultado da conexão",
                             color = Color(0xFFB7C9D8),
                             style = MaterialTheme.typography.bodySmall
                         )

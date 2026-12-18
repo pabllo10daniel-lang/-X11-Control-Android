@@ -31,8 +31,8 @@ object X11UsbController {
 
             if (candidates.isEmpty()) {
                 return UsbInspectionResult(
-                    "Dispositivo encontrado, mas nenhuma interface HID foi exposta.",
-                    describeInterfaces(device)
+                    "Não foi possível identificar o Attack Shark X11.",
+                    "O receptor foi detectado, mas o Android não disponibilizou a comunicação necessária. Confira a conexão OTG e tente novamente."
                 )
             }
 
@@ -76,23 +76,20 @@ object X11UsbController {
                     }
 
                     val report = buildString {
-                        appendLine("Modelo confirmado: Attack Shark X11 (ID 0x55)")
-                        appendLine("Interface HID usada: ${usbInterface.id}")
-                        appendLine("Polling rate atual: $pollingHz")
-                        appendLine("Estágios DPI habilitados (máscara): ${dpiStages?.let { "0x%02X".format(it) } ?: "não lido"}")
-                        appendLine("Estágio DPI ativo: ${activeStage ?: "não lido"}")
+                        appendLine("Mouse Attack Shark X11 identificado.")
+                        appendLine("Polling rate: $pollingHz")
+                        appendLine("Estágios de DPI: ${if (dpiStages == null) "Não foi possível ler" else "Leitura recebida"}")
+                        appendLine("Estágio ativo: ${activeStage?.let { "Estágio $it" } ?: "Não foi possível identificar"}")
                         appendLine("Iluminação: $modeName")
                         appendLine()
-                        append("Leitura feita sem enviar comandos de alteração.")
+                        append("Leitura realizada sem alterar as configurações do mouse.")
                     }
                 return UsbInspectionResult("X11 identificado e leitura de configurações concluída.", report)
             }
 
             return UsbInspectionResult(
-                "O USB foi reconhecido, mas o protocolo do X11 não respondeu na interface testada.",
-                describeInterfaces(device) + "\n\n" +
-                    describeHidDescriptors(connection, device) + "\n\n" +
-                    attempts.joinToString("\n")
+                "Não foi possível identificar o Attack Shark X11.",
+                "O receptor foi detectado, mas não respondeu à verificação do mouse. Desconecte e conecte novamente o receptor e tente outra vez."
             )
         } finally {
             connection.close()
