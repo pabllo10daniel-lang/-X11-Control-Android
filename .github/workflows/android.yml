@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [ "main", "ui/fixed-dashboard-redesign" ]
+    branches: [ "main", "ui/fixed-dashboard-redesign", "feature/local-profiles-v1" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
