@@ -82,7 +82,9 @@ object X11UsbController {
                         appendLine()
                         append("Leitura realizada sem alterar as configurações do mouse.")
                     }
-                return UsbInspectionResult("X11 identificado e leitura de configurações concluída.", report, dpiState?.stages, dpiState?.activeStage, dpiState?.angleSnap, dpiState?.rippleControl, pollingHz, lightingState)
+                val completeReadback = pollingHz != null && dpiState != null && lightingState != null
+                val inspectionStatus = if (completeReadback) "Attack Shark X11 identificado. Configurações lidas." else "Attack Shark X11 identificado, mas algumas configurações não puderam ser lidas."
+                return UsbInspectionResult(inspectionStatus, report, dpiState?.stages, dpiState?.activeStage, dpiState?.angleSnap, dpiState?.rippleControl, pollingHz, lightingState)
             }
 
             return UsbInspectionResult(
