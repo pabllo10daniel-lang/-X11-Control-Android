@@ -714,33 +714,22 @@ private fun X11Dashboard(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 X11Hero()
-                        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF22262D)),
-            shape = RoundedCornerShape(20.dp)
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Box(
-                        Modifier.size(10.dp).background(
-                            if (busy) Color(0xFFFFC857) else if (status.contains("reconhecido", ignoreCase = true) || status.contains("configuração", ignoreCase = true)) Color(0xFF45D483) else Color(0xFFFF626B),
-                            androidx.compose.foundation.shape.CircleShape
-                        )
-                    )
-                    Text("CONEXÃO 2.4 GHz / USB", color = Color(0xFFFF737A), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.sp)
-                }
-                Text(status, style = MaterialTheme.typography.bodyLarge, color = Color(0xFFF3F4F6))
-                Button(
+                        androidx.compose.material3.Surface(
                     onClick = onScan,
                     enabled = !busy,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    color = Color(0xFF171A20).copy(alpha = 0.72f),
+                    contentColor = Color(0xFFB8C0CC),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.align(Alignment.End)
                 ) {
-                    Text(if (busy) "VERIFICANDO..." else "CONECTAR / VERIFICAR")
+                    Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(6.dp).background(
+                            if (busy) Color(0xFFFFC857) else if (status.contains("reconhecido", true) || status.contains("configuração", true)) Color(0xFF45D483) else Color(0xFFFF626B),
+                            androidx.compose.foundation.shape.CircleShape
+                        ))
+                        Text(if (busy) "VERIFICANDO" else if (status.contains("reconhecido", true) || status.contains("configuração", true)) "X11 CONECTADO" else "USB · AGUARDANDO", fontSize = 9.sp, letterSpacing = 0.8.sp)
+                    }
                 }
-            }
-        }
-                BatteryPanel(batteryPercent, batteryCharging, batteryReading, onReadBattery, busy)
                         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "performance") "" else "performance" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
