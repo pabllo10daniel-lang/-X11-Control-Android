@@ -290,18 +290,18 @@ object X11UsbController {
         // sem ler o endpoint interrupt-IN, que carrega os movimentos do mouse.
         repeat(5) {
             if (!setFeature(connection, usbInterface, REPORT_READ_REQUEST, request)) {
-                lastTransportDiagnostic = "SET_FEATURE 0xA0: controlTransfer retornou " + lastSetTransfer + "; esperado " + request.size + " bytes incluindo o report ID (interface " + usbInterface.id + ")."
+                lastTransportDiagnostic = "SET_FEATURE 0xA0: controlTransfer retornou " + lastSetTransfer + "; esperado " + (request.size - 1) + " bytes de payload (interface " + usbInterface.id + ")."
                 Thread.sleep(200)
                 return@repeat
             }
             Thread.sleep(500)
             val handshake = getFeature(connection, usbInterface, REPORT_READ_REQUEST, 8)
             if (handshake == null) {
-                lastTransportDiagnostic = "GET_FEATURE 0xA0: controlTransfer retornou " + lastGetTransfer + "; esperado 8 bytes incluindo o report ID (interface " + usbInterface.id + ")."
+                lastTransportDiagnostic = "GET_FEATURE 0xA0: controlTransfer retornou " + lastGetTransfer + "; esperado 7 bytes de payload (interface " + usbInterface.id + ")."
             } else if ((handshake.getOrNull(1)?.toInt()?.and(0xFF)) == 0x01) {
                 val data = getFeature(connection, usbInterface, reportId, totalSize)
                 if (data != null && data.getOrNull(1)?.toInt()?.and(0xFF) == totalSize) return data
-                lastTransportDiagnostic = "GET_FEATURE 0x" + "%02X".format(reportId) + ": controlTransfer retornou " + lastGetTransfer + "; esperado " + totalSize + " bytes incluindo o report ID."
+                lastTransportDiagnostic = "GET_FEATURE 0x" + "%02X".format(reportId) + ": controlTransfer retornou " + lastGetTransfer + "; esperado " + (totalSize - 1) + " bytes de payload."
             } else {
                 lastTransportDiagnostic = "Handshake 0xA0 respondeu " + handshake.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) } + "; byte 1 deveria ser 01."
             }
@@ -317,10 +317,8 @@ object X11UsbController {
         report: ByteArray
     ): Boolean {
         if (report.isEmpty() || (report[0].toInt() and 0xFF) != reportId) return false
-        // HIDAPI/Linux hidraw recebe o report ID no byte 0. Para relatórios
-        // numerados (ID != 0), usbhid envia o buffer completo no data stage.
-        // Portanto não remover report[0]: o tamanho transferido inclui o ID.
-        // Android controlTransfer recebe apenas o payload: o Report ID já
+        // No HIDAPI/Linux hidraw, o report ID faz parte do buffer lógico.
+        // No Android controlTransfer, o Report ID já
         // está no campo wValue (0x0300 | reportId). Diferente do hidraw,
         // não repetir o ID no primeiro byte do data stage.
         val payload = HidControlReportCodec.payloadForSet(report)
@@ -343,9 +341,8 @@ object X11UsbController {
         reportId: Int,
         totalSize: Int
     ): ByteArray? {
-        // Para report IDs numerados, a resposta USB também inclui o ID no
-        // primeiro byte (mesmo comprimento total usado pelo HIDAPI/hidraw).
-        // O Android retorna somente o payload no data stage. Recolocar o
+        // O Android retorna somente o payload no data stage; o Report ID
+        // está no wValue e é recolocado no buffer lógico abaixo. Recolocar o
         // Report ID no buffer lógico mantém os offsets definidos pelo protocolo.
         val payload = ByteArray(totalSize - 1)
         val transferred = connection.controlTransfer(
