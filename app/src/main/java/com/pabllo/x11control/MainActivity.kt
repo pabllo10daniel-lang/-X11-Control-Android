@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> {
                     status = "Receptor USB desconectado."
                     details = "Conecte novamente o receptor X11 por OTG."
+                    clearDeviceReadback()
                     busy = false
                 }
             }
@@ -337,7 +338,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun clearDeviceReadback() {
+        deviceDpiStages = null
+        deviceActiveDpiStage = 0
+        deviceAngleSnap = null
+        deviceRippleControl = null
+        devicePollingRate = 0
+        deviceLightingReadback = null
+    }
+
     private fun inspectDevice(device: UsbDevice) {
+        clearDeviceReadback()
         // busy também representa a espera pela autorização USB. Quando o Android
         // concede a permissão, a inspeção precisa continuar mesmo com busy=true.
         busy = true
