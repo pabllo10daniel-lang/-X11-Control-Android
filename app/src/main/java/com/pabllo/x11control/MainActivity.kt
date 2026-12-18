@@ -402,6 +402,80 @@ private fun X11Dashboard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF222A2D)), shape = RoundedCornerShape(20.dp)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "buttons") "" else "buttons" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("MAPEAMENTO DOS BOTÕES", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                        Text("Funções dos cinco botões configuráveis", color = Color(0xFF9CA3AF), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(if (expandedSection == "buttons") "−" else "+", color = Color(0xFFE5484D), fontSize = 22.sp)
+                }
+                if (expandedSection == "buttons") {
+
+                Text("Escolha a função dos cinco botões configuráveis. O botão físico de DPI e a roda permanecem com as funções originais.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFC2B0B2))
+                buttonActions.forEachIndexed { index, action ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(buttonNames[index], modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Box {
+                            androidx.compose.material3.TextButton(onClick = { expandedButtonMenu = index }, enabled = !busy) {
+                                Text(buttonOptions.firstOrNull { it.second == action }?.first ?: action)
+                            }
+                            androidx.compose.material3.DropdownMenu(
+                                expanded = expandedButtonMenu == index,
+                                onDismissRequest = { expandedButtonMenu = -1 }
+                            ) {
+                                buttonOptions.forEach { option ->
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text(option.first) },
+                                        onClick = { buttonActions[index] = option.second; expandedButtonMenu = -1 }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Button(
+                    onClick = { onApplyButtonMapping(buttonActions.toList()) },
+                    enabled = !busy && "left" in buttonActions,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Aplicar mapeamento dos botões") }
+                Text("O receptor confirma o envio, mas o protocolo não permite reler esse mapa. É necessário pressionar os botões para validar o resultado.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFC2B0B2))
+                }
+
+            }
+        }
+                }
+                Column(Modifier.weight(1.12f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    X11Hero()
+                    Spacer(Modifier.height(8.dp))
+                    BatteryPanel(percent = batteryPercent, charging = batteryCharging, reading = batteryReading, onRead = onReadBattery, busy = busy)
+                    androidx.compose.material3.Surface(
+                        onClick = onScan,
+                        enabled = !busy,
+                        color = Color(0xFF171A20).copy(alpha = 0.72f),
+                        contentColor = Color(0xFFB8C0CC),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(Modifier.size(6.dp).background(
+                                if (busy) Color(0xFFFFC857) else if (status.contains("reconhecido", true) || status.contains("configuração", true)) Color(0xFF45D483) else Color(0xFFFF626B),
+                                androidx.compose.foundation.shape.CircleShape
+                            ))
+                            Text(
+                                if (busy) "VERIFICANDO" else if (status.contains("reconhecido", true) || status.contains("configuração", true)) "X11 CONECTADO" else "USB · AGUARDANDO",
+                                fontSize = 9.sp,
+                                letterSpacing = 0.8.sp
+                            )
+                        }
+                    }
+                }
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF222A2D)), shape = RoundedCornerShape(12.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "performance") "" else "performance" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -499,80 +573,6 @@ private fun X11Dashboard(
 
             }
         }
-                            Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF222A2D)), shape = RoundedCornerShape(20.dp)) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "buttons") "" else "buttons" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("MAPEAMENTO DOS BOTÕES", color = Color.White, style = MaterialTheme.typography.titleMedium)
-                        Text("Funções dos cinco botões configuráveis", color = Color(0xFF9CA3AF), style = MaterialTheme.typography.bodySmall)
-                    }
-                    Text(if (expandedSection == "buttons") "−" else "+", color = Color(0xFFE5484D), fontSize = 22.sp)
-                }
-                if (expandedSection == "buttons") {
-
-                Text("Escolha a função dos cinco botões configuráveis. O botão físico de DPI e a roda permanecem com as funções originais.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFC2B0B2))
-                buttonActions.forEachIndexed { index, action ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(buttonNames[index], modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        Box {
-                            androidx.compose.material3.TextButton(onClick = { expandedButtonMenu = index }, enabled = !busy) {
-                                Text(buttonOptions.firstOrNull { it.second == action }?.first ?: action)
-                            }
-                            androidx.compose.material3.DropdownMenu(
-                                expanded = expandedButtonMenu == index,
-                                onDismissRequest = { expandedButtonMenu = -1 }
-                            ) {
-                                buttonOptions.forEach { option ->
-                                    androidx.compose.material3.DropdownMenuItem(
-                                        text = { Text(option.first) },
-                                        onClick = { buttonActions[index] = option.second; expandedButtonMenu = -1 }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                Button(
-                    onClick = { onApplyButtonMapping(buttonActions.toList()) },
-                    enabled = !busy && "left" in buttonActions,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Aplicar mapeamento dos botões") }
-                Text("O receptor confirma o envio, mas o protocolo não permite reler esse mapa. É necessário pressionar os botões para validar o resultado.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFC2B0B2))
-                }
-
-            }
-        }
-                }
-                Column(Modifier.weight(1.12f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    X11Hero()
-                    Spacer(Modifier.height(8.dp))
-                    BatteryPanel(percent = batteryPercent, charging = batteryCharging, reading = batteryReading, onRead = onReadBattery, busy = busy)
-                    androidx.compose.material3.Surface(
-                        onClick = onScan,
-                        enabled = !busy,
-                        color = Color(0xFF171A20).copy(alpha = 0.72f),
-                        contentColor = Color(0xFFB8C0CC),
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier.align(Alignment.End)
-                    ) {
-                        Row(
-                            Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Box(Modifier.size(6.dp).background(
-                                if (busy) Color(0xFFFFC857) else if (status.contains("reconhecido", true) || status.contains("configuração", true)) Color(0xFF45D483) else Color(0xFFFF626B),
-                                androidx.compose.foundation.shape.CircleShape
-                            ))
-                            Text(
-                                if (busy) "VERIFICANDO" else if (status.contains("reconhecido", true) || status.contains("configuração", true)) "X11 CONECTADO" else "USB · AGUARDANDO",
-                                fontSize = 9.sp,
-                                letterSpacing = 0.8.sp
-                            )
-                        }
-                    }
-                }
-                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF222A2D)), shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "rgb") "" else "rgb" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1099,6 +1099,27 @@ private fun X11Hero() {
             drawRoundRect(Color(0xFF111318), androidx.compose.ui.geometry.Offset(w * .13f, h * .48f), androidx.compose.ui.geometry.Size(w * .045f, h * .19f), androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
             drawRoundRect(Color(0xFF111318), androidx.compose.ui.geometry.Offset(w * .825f, h * .48f), androidx.compose.ui.geometry.Size(w * .045f, h * .19f), androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
             drawRoundRect(Color(0xFF8B252B).copy(alpha = .55f), androidx.compose.ui.geometry.Offset(w * .39f, h * .91f), androidx.compose.ui.geometry.Size(w * .22f, h * .012f), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+            val markerPoints = listOf(
+                androidx.compose.ui.geometry.Offset(w * .27f, h * .23f),
+                androidx.compose.ui.geometry.Offset(w * .73f, h * .23f),
+                androidx.compose.ui.geometry.Offset(w * .50f, h * .25f),
+                androidx.compose.ui.geometry.Offset(w * .12f, h * .56f),
+                androidx.compose.ui.geometry.Offset(w * .88f, h * .56f)
+            )
+            markerPoints.forEachIndexed { index, point ->
+                drawCircle(Color(0xFFE5484D), 9.dp.toPx(), point)
+                drawCircle(Color.White.copy(alpha = .9f), 9.dp.toPx(), point, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                drawContext.canvas.nativeCanvas.drawText(
+                    (index + 1).toString(),
+                    point.x - 3.dp.toPx(),
+                    point.y + 3.5.dp.toPx(),
+                    android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.WHITE
+                        textSize = 10.dp.toPx()
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    }
+                )
+            }
         }
     }
 }
