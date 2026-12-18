@@ -93,6 +93,13 @@ class X11ProtocolReadbackTest {
     }
 
     @Test
+    fun identifiesX11OnlyFromPassiveInputReport() {
+        assertEquals(true, X11Protocol.isX11InputReport(byteArrayOf(0x03, 0x55, 0x40, 0x03, 0x64)))
+        assertEquals(false, X11Protocol.isX11InputReport(byteArrayOf(0x0B, 0x08, 0x01, 0x12)))
+        assertEquals(false, X11Protocol.isX11InputReport(byteArrayOf(0x03, 0x07, 0x40, 0x03, 0x64)))
+    }
+
+    @Test
     fun decodesPollingRates() {
         assertEquals(125, X11Protocol.decodePollingRate(X11Protocol.pollingReport(125)))
         assertEquals(250, X11Protocol.decodePollingRate(X11Protocol.pollingReport(250)))
