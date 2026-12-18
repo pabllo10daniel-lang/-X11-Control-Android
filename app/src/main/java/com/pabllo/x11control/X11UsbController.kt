@@ -177,7 +177,7 @@ object X11UsbController {
             .firstOrNull { it.id == 2 && it.interfaceClass == UsbConstants.USB_CLASS_HID }
             ?: run { connection.close(); return UsbInspectionResult("Interface HID 2 não encontrada.", describeInterfaces(device)) }
         try {
-            if (!connection.claimInterface(item, true))
+            // Não force a reserva: force=true pode desconectar o driver HID do Android e deixar o mouse sem resposta até reconectar.\n            if (!connection.claimInterface(item, false))
                 return UsbInspectionResult("Não foi possível reservar a interface HID 2.", "Nenhuma configuração foi enviada.")
             try {
                 val version = readFeature(connection, item, 0x0B, 0)
@@ -228,7 +228,7 @@ object X11UsbController {
         var lastRead = "nenhuma resposta de confirmação recebida"
         repeat(10) { attempt ->
             if (!setFeature(connection, usbInterface, reportId, report)) {
-                lastRead = "SET_FEATURE retornou $lastSetTransfer bytes; esperado ${report.size - 1} bytes de payload."
+                lastRead = "SET_FEATURE retornou $lastSetTransfer bytes; esperado ${report.size} bytes conforme o transporte HID ativo."
                 Thread.sleep(500)
                 return@repeat
             }
@@ -252,7 +252,7 @@ object X11UsbController {
         val input = (0 until usbInterface.endpointCount).map { usbInterface.getEndpoint(it) }
             .firstOrNull { it.direction == UsbConstants.USB_DIR_IN && it.type == UsbConstants.USB_ENDPOINT_XFER_INT }
             ?: return null
-        if (!connection.claimInterface(usbInterface, true)) return null
+        // Leitura de eventos sem desanexar à força o driver HID do sistema.\n        if (!connection.claimInterface(usbInterface, false)) return null
         try {
             val packet = ByteArray(maxOf(input.maxPacketSize, 8))
             repeat(5) {
