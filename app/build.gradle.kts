@@ -21,8 +21,8 @@ android {
         applicationId = "com.pabllo.x11control"
         minSdk = 26
         targetSdk = 35
-        versionCode = 37
-        versionName = "0.2.27" // collapsible dashboard redesign
+        versionCode = 38
+        versionName = "0.2.28" // compact expandable USB diagnostics
     }
 
     signingConfigs {

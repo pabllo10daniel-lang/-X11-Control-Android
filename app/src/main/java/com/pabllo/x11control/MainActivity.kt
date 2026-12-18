@@ -333,17 +333,7 @@ private fun X11Dashboard(
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF202329)),
-            shape = RoundedCornerShape(18.dp)
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("DIAGNÓSTICO DO RECEPTOR", color = Color(0xFFFF737A), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.sp)
-                Text(details, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFD1D5DB))
-            }
-        }
-
+        var diagnosticExpanded by remember { mutableStateOf(false) }
         val dpiValues = remember { mutableStateListOf("800", "1600", "2400", "3200", "5000", "22000") }
         var activeDpiStage by remember { mutableIntStateOf(2) }
         var angleSnap by remember { mutableStateOf(false) }
@@ -627,6 +617,32 @@ private fun X11Dashboard(
 
             }
         }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B2A38)),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { diagnosticExpanded = !diagnosticExpanded },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("DIAGNÓSTICO USB", color = Color(0xFF7DD3FC), style = MaterialTheme.typography.titleSmall, letterSpacing = 1.sp)
+                        Text(
+                            if (diagnosticExpanded) "Informações técnicas do receptor" else "Toque para consultar os detalhes da conexão",
+                            color = Color(0xFFB7C9D8),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Text(if (diagnosticExpanded) "⌃" else "⌄", color = Color(0xFF7DD3FC), fontSize = 24.sp)
+                }
+                if (diagnosticExpanded) {
+                    Text(details, style = MaterialTheme.typography.bodySmall, color = Color(0xFFE0EAF2))
+                }
+            }
+        }
+
         Text(
             "As alterações de DPI, polling e iluminação são verificadas por leitura. A validação final depende do receptor físico no Galaxy S10 Plus.",
             style = MaterialTheme.typography.bodySmall
