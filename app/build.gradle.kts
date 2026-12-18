@@ -21,8 +21,8 @@ android {
         applicationId = "com.pabllo.x11control"
         minSdk = 26
         targetSdk = 35
-        versionCode = 39
-        versionName = "0.2.29" // responsive dashboard and one-shot battery
+        versionCode = 40
+        versionName = "0.2.30" // freestyle graffiti typography refresh
     }
 
     signingConfigs {
