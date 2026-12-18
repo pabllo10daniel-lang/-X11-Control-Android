@@ -283,53 +283,76 @@ private fun X11Dashboard(
         modifier = Modifier.fillMaxSize().background(Color(0xFF17191D)).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     "X11 ARAÚJO",
-                    color = Color(0xFFE34B52),
-                    fontSize = 25.sp,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
-                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                    color = Color(0xFFFF555D),
+                    fontSize = 24.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
-                    letterSpacing = 1.sp
+                    letterSpacing = 1.4.sp
+                )
+                Text(
+                    "CONTROL CENTER",
+                    color = Color(0xFF9CA3AF),
+                    style = MaterialTheme.typography.labelSmall,
+                    letterSpacing = 2.sp
                 )
                 Text(
                     "ATTACK SHARK X11",
                     color = Color.White,
-                    fontSize = 29.sp,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
-                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                    letterSpacing = 1.sp,
-                    style = MaterialTheme.typography.headlineLarge.copy(
-                        shadow = androidx.compose.ui.graphics.Shadow(Color(0x99FF3545), blurRadius = 10f)
-                    )
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
                 )
-                Text("MOUSE CONTROL", color = Color(0xFFADB3BD), style = MaterialTheme.typography.labelSmall)
             }
-            Box(Modifier.size(62.dp).background(Color(0xFF292D34), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) { Text("X11", color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Black) }
+            Box(
+                Modifier.size(64.dp)
+                    .background(Color(0xFF292D34), RoundedCornerShape(20.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("X11", color = Color(0xFFFF555D), fontSize = 21.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Black)
+            }
         }
 
-        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF24272D)), shape = RoundedCornerShape(18.dp)) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Conexão 2.4 GHz / USB", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                Text(status)
-                Spacer(Modifier.height(12.dp))
-                Button(onClick = onScan, enabled = !busy) {
-                    Text(if (busy) "Verificando..." else "Conectar / verificar novamente")
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF22262D)),
+            shape = RoundedCornerShape(20.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Box(
+                        Modifier.size(10.dp).background(
+                            if (busy) Color(0xFFFFC857) else if (status.contains("reconhecido", ignoreCase = true) || status.contains("configuração", ignoreCase = true)) Color(0xFF45D483) else Color(0xFFFF626B),
+                            androidx.compose.foundation.shape.CircleShape
+                        )
+                    )
+                    Text("CONEXÃO 2.4 GHz / USB", color = Color(0xFFFF737A), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.sp)
+                }
+                Text(status, style = MaterialTheme.typography.bodyLarge, color = Color(0xFFF3F4F6))
+                Button(
+                    onClick = onScan,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(if (busy) "VERIFICANDO..." else "CONECTAR / VERIFICAR")
                 }
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF24272D)), shape = RoundedCornerShape(20.dp)) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Diagnóstico", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                Text(details, style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(12.dp))
-
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF202329)),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("DIAGNÓSTICO DO RECEPTOR", color = Color(0xFFFF737A), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.sp)
+                Text(details, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFD1D5DB))
             }
         }
 
