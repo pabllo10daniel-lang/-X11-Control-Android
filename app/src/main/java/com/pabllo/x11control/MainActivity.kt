@@ -852,27 +852,11 @@ private fun X11Dashboard(
                             onValueChangeFinished = { commitDpi() },
                             valueRange = 50f..22000f,
                             enabled = !busy,
-                            steps = 0
+                            steps = 0,
+                            modifier = Modifier.fillMaxWidth().height(64.dp)
                         )
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            androidx.compose.material3.IconButton(onClick = { changeDpi(index, -1) }, enabled = !busy && (value.toIntOrNull() ?: 800) > 50) {
-                                Text("−", color = Color.White, fontSize = 18.sp)
-                            }
-                            OutlinedTextField(
-                                value = value,
-                                onValueChange = { typed -> if (typed.length <= 5 && typed.all { it.isDigit() }) dpiValues[index] = typed },
-                                modifier = Modifier.weight(1f).height(56.dp),
-                                singleLine = true,
-                                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                                keyboardActions = KeyboardActions(onDone = { commitDpi() }),
-                                enabled = !busy,
-                                label = { Text("DPI") }
-                            )
-                            androidx.compose.material3.IconButton(onClick = { changeDpi(index, 1) }, enabled = !busy && (value.toIntOrNull() ?: 800) < 22000) {
-                                Text("+", color = Color.White, fontSize = 18.sp)
-                            }
-                        }
+                        Text("Arraste para ajustar a DPI", color = Color(0xFF9CA3AF), style = MaterialTheme.typography.bodySmall)
+
                     }
                 }
                 Text("Limite oficial do Attack Shark X11: 22.000 DPI.", color = Color(0xFFADB3BD), style = MaterialTheme.typography.bodySmall)
@@ -956,7 +940,7 @@ private fun X11Dashboard(
                 }
 
                 fun sendLighting(
-                    mode: Int = lightingMode,
+                    mode: Int? = lightingMode,
                     r: Float = red,
                     g: Float = green,
                     b: Float = blue,
