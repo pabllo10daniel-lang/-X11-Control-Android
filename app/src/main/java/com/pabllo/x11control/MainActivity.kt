@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> {
                     status = "Receptor USB desconectado."
                     details = "Conecte novamente o receptor X11 por OTG."
+                    deviceSettings = null
                     busy = false
                 }
             }
@@ -340,6 +341,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 status = result.status
                 details = result.details
+                deviceSettings = result.settings
                 busy = false
             }
         }.apply { name = "X11-Usb-Inspect"; isDaemon = true; start() }
@@ -379,7 +381,7 @@ private fun X11Dashboard(
         var activeDpiStage by remember { mutableIntStateOf(2) }
         var angleSnap by remember { mutableStateOf(false) }
         var rippleControl by remember { mutableStateOf(false) }
-        var lightingMode by remember { mutableIntStateOf(1) }
+        var lightingMode by remember { mutableStateOf<Int?>(null) }
         var red by remember { mutableFloatStateOf(0f) }
         var green by remember { mutableFloatStateOf(1f) }
         var blue by remember { mutableFloatStateOf(0f) }
@@ -432,19 +434,6 @@ private fun X11Dashboard(
                     if (dpi <= 10000) dpi % 50 == 0 else dpi % 100 == 0
             }
             if (valid) onApplyDpi(values.filterNotNull(), stage, angle, ripple)
-        }
-
-        fun changeDpi(index: Int, direction: Int) {
-            val current = dpiValues[index].toIntOrNull() ?: 800
-            val next = if (direction > 0) {
-                if (current < 10000) (current + 50).coerceAtMost(10000)
-                else (current + 100).coerceAtMost(22000)
-            } else {
-                if (current > 10000) (current - 100).coerceAtLeast(10000)
-                else (current - 50).coerceAtLeast(50)
-            }
-            dpiValues[index] = next.toString()
-            commitDpi()
         }
 
         fun snapDpi(raw: Int): Int {
@@ -575,9 +564,9 @@ private fun X11Dashboard(
                     }
                 }
                 Text("ESTÁGIOS DE DPI", color = Color(0xFFE8EEEE), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.2.sp)
-                Text("Ajuste instantâneo: arraste a barra, use +/− ou digite o valor. A alteração é enviada ao soltar/confirmar.", style = MaterialTheme.typography.bodySmall)
+                Text("Arraste a barra para ajustar a DPI. O valor fica sempre visível e é enviado ao soltar.", style = MaterialTheme.typography.bodySmall)
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(252.dp),
+                    modifier = Modifier.fillMaxWidth().height(326.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -588,8 +577,9 @@ private fun X11Dashboard(
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text("${index + 1}", color = if (activeDpiStage == index + 1) Color(0xFFFF5962) else Color(0xFF9EACAE), fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            Text("${value} DPI", color = Color.White, fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
                             Box(
-                                modifier = Modifier.width(48.dp).height(180.dp),
+                                modifier = Modifier.width(52.dp).height(250.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Slider(
@@ -599,28 +589,9 @@ private fun X11Dashboard(
                                     valueRange = 50f..22000f,
                                     enabled = !busy,
                                     steps = 0,
-                                    modifier = Modifier.width(180.dp).height(48.dp).graphicsLayer { rotationZ = -90f }
+                                    modifier = Modifier.width(250.dp).height(48.dp).graphicsLayer { rotationZ = -90f }
                                 )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
-                                androidx.compose.material3.IconButton(onClick = { changeDpi(index, -1) }, enabled = !busy && (value.toIntOrNull() ?: 800) > 50, modifier = Modifier.size(25.dp)) {
-                                    Text("−", color = Color.White, fontSize = 15.sp)
-                                }
-                                androidx.compose.material3.IconButton(onClick = { changeDpi(index, 1) }, enabled = !busy && (value.toIntOrNull() ?: 800) < 22000, modifier = Modifier.size(25.dp)) {
-                                    Text("+", color = Color.White, fontSize = 15.sp)
-                                }
-                            }
-                            OutlinedTextField(
-                                value = value,
-                                onValueChange = { typed -> if (typed.length <= 5 && typed.all { it.isDigit() }) dpiValues[index] = typed },
-                                modifier = Modifier.width(62.dp).height(58.dp),
-                                singleLine = true,
-                                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 10.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                                keyboardActions = KeyboardActions(onDone = { commitDpi() }),
-                                enabled = !busy,
-                                label = { Text("DPI", fontSize = 8.sp) }
-                            )
                             Box(
                                 Modifier.size(7.dp).background(
                                     if (activeDpiStage == index + 1) Color(0xFFFF4B55) else Color(0xFF647477),
@@ -666,7 +637,7 @@ private fun X11Dashboard(
                 }
 
                 fun sendLighting(
-                    mode: Int = lightingMode,
+                    mode: Int? = lightingMode,
                     r: Float = red,
                     g: Float = green,
                     b: Float = blue,
@@ -674,8 +645,9 @@ private fun X11Dashboard(
                     currentBrightness: Float = brightness,
                     currentDebounce: Float = debounce
                 ) {
+                    val confirmedMode = mode ?: return
                     onApplyLighting(
-                        mode,
+                        confirmedMode,
                         listOf((r * 255).toInt(), (g * 255).toInt(), (b * 255).toInt()),
                         currentSpeed.toInt(),
                         currentBrightness.toInt(),
@@ -710,6 +682,12 @@ private fun X11Dashboard(
                 Text("Toque em uma cor para aplicar imediatamente.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFC2B0B2))
 
                 Text("Efeito de iluminação", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    lightingMode?.let { "Estado identificado no mouse: ${listOf("Desligada", "Fixa", "Respiração", "Neon", "Ciclo de cores", "DPI fixo", "DPI respirando").getOrNull(it) ?: "desconhecido"}" }
+                        ?: "Estado do RGB ainda não identificado pelo mouse",
+                    color = if (lightingMode == null) Color(0xFFFFC36B) else Color(0xFF75D6A0),
+                    style = MaterialTheme.typography.bodySmall
+                )
                 val modes = listOf("Desligada", "Fixa", "Respiração", "Neon", "Ciclo de cores", "DPI fixo", "DPI respirando")
                 modes.forEachIndexed { index, name ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
