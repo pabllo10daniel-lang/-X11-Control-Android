@@ -487,10 +487,22 @@ private fun X11Dashboard(
 
                 Text("Polling rate atual: " + if (devicePollingRate > 0) "$devicePollingRate Hz" else "Não foi possível ler", color = Color(0xFFFF8585), style = MaterialTheme.typography.bodyMedium)
                 Text("Polling rate (configuração do mouse)")
-                Button(onClick = { onApplyPolling(125) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 125 Hz") }
-                Button(onClick = { onApplyPolling(250) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 250 Hz") }
-                Button(onClick = { onApplyPolling(500) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 500 Hz") }
-                Button(onClick = { onApplyPolling(1000) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 1000 Hz") }
+                listOf(125, 250, 500, 1000).forEach { hz ->
+                    val isSelected = devicePollingRate == hz
+                    Button(
+                        onClick = { onApplyPolling(hz) },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = if (isSelected) Color(0xFFE5484D) else Color(0xFF343942),
+                            contentColor = Color.White,
+                            disabledContainerColor = if (isSelected) Color(0xFF8F3035) else Color(0xFF252A31),
+                            disabledContentColor = Color(0xFF9CA3AF)
+                        )
+                    ) {
+                        Text(if (isSelected) "$hz Hz  •  SELECIONADO" else "Aplicar $hz Hz")
+                    }
+                }
                 Text("A confirmação aparece no resultado: ACK recebido + leitura do relatório 0x06 igual ao valor enviado.", style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
                 Text("Seis estágios de DPI · máximo 22.000", style = MaterialTheme.typography.titleSmall)
@@ -514,7 +526,13 @@ private fun X11Dashboard(
                                 }
                             },
                             enabled = !busy && dpiValues.all { value -> value.toIntOrNull()?.let { it in 50..22000 } == true },
-                            label = { Text("${stage}") }
+                            label = { Text("${stage}") },
+                            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                                containerColor = Color(0xFF343942),
+                                labelColor = Color(0xFFB8BEC8),
+                                selectedContainerColor = Color(0xFFE5484D),
+                                selectedLabelColor = Color.White
+                            )
                         )
                     }
                 }
