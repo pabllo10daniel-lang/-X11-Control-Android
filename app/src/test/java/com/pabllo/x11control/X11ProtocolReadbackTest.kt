@@ -66,6 +66,26 @@ class X11ProtocolReadbackTest {
     }
 
     @Test
+    fun decodesKnownFactoryLightingReportFixture() {
+        // Captured X11 factory-state layout documented by the upstream protocol.
+        val report = byteArrayOf(
+            0x05, 0x0F, 0x01, 0x00, 0x03, 0xA8.toByte(),
+            0x00, 0xFF.toByte(), 0x00, 0x01, 0x04, 0x01, 0xAF.toByte(), 0x00, 0x00
+        )
+        val decoded = X11Protocol.decodeLightingReadback(report)
+        assertNotNull(decoded)
+        assertEquals(0, decoded!!.mode)
+        assertEquals(6, decoded.speed)
+        assertEquals(8, decoded.brightness)
+        assertEquals(0, decoded.red)
+        assertEquals(255, decoded.green)
+        assertEquals(0, decoded.blue)
+        assertEquals(1, decoded.sleepMinutes)
+        assertEquals(10, decoded.deepSleepMinutes)
+        assertEquals(4, decoded.debounce)
+    }
+
+    @Test
     fun rejectsLightingReportWithInvalidChecksum() {
         val report = X11Protocol.lightingReport(1, 6, 8, 0, 255, 0, 1, 10, 4)
         report[8] = (report[8].toInt() xor 1).toByte()
