@@ -21,8 +21,8 @@ android {
         applicationId = "com.pabllo.x11control"
         minSdk = 26
         targetSdk = 35
-        versionCode = 33
-        versionName = "0.2.23" // USB connection recovery
+        versionCode = 34
+        versionName = "0.2.24" // lightweight dashboard refresh
     }
 
     signingConfigs {
