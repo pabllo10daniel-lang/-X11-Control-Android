@@ -291,18 +291,18 @@ object X11UsbController {
         // sem ler o endpoint interrupt-IN, que carrega os movimentos do mouse.
         repeat(5) {
             if (!setFeature(connection, usbInterface, REPORT_READ_REQUEST, request)) {
-                lastTransportDiagnostic = "SET_FEATURE 0xA0: controlTransfer retornou " + lastSetTransfer + "; esperado " + (request.size - 1) + " bytes de payload (interface " + usbInterface.id + ")."
+                lastTransportDiagnostic = "SET_FEATURE 0xA0: controlTransfer retornou " + lastSetTransfer + "; esperado " + request.size + " bytes incluindo o report ID (interface " + usbInterface.id + ")."
                 Thread.sleep(200)
                 return@repeat
             }
             Thread.sleep(500)
             val handshake = getFeature(connection, usbInterface, REPORT_READ_REQUEST, 8)
             if (handshake == null) {
-                lastTransportDiagnostic = "GET_FEATURE 0xA0: controlTransfer retornou " + lastGetTransfer + "; esperado 7 bytes de payload (interface " + usbInterface.id + ")."
+                lastTransportDiagnostic = "GET_FEATURE 0xA0: controlTransfer retornou " + lastGetTransfer + "; esperado 8 bytes incluindo o report ID (interface " + usbInterface.id + ")."
             } else if ((handshake.getOrNull(1)?.toInt()?.and(0xFF)) == 0x01) {
                 val data = getFeature(connection, usbInterface, reportId, totalSize)
                 if (data != null && data.getOrNull(1)?.toInt()?.and(0xFF) == totalSize) return data
-                lastTransportDiagnostic = "GET_FEATURE 0x" + "%02X".format(reportId) + ": controlTransfer retornou " + lastGetTransfer + "; esperado " + (totalSize - 1) + " bytes de payload."
+                lastTransportDiagnostic = "GET_FEATURE 0x" + "%02X".format(reportId) + ": controlTransfer retornou " + lastGetTransfer + "; esperado " + totalSize + " bytes incluindo o report ID."
             } else {
                 lastTransportDiagnostic = "Handshake 0xA0 respondeu " + handshake.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) } + "; byte 1 deveria ser 01."
             }
@@ -318,21 +318,19 @@ object X11UsbController {
         report: ByteArray
     ): Boolean {
         if (report.isEmpty() || (report[0].toInt() and 0xFF) != reportId) return false
-        // O ID já está no wValue (0x03xx). Em controlTransfer Android,
-        // o data stage contém somente o payload; hidraw, por outro lado,
-        // recebe o ID no byte zero. Reutilizar o codec evita misturar formatos.
-        val payload = HidControlReportCodec.payloadForSet(report)
+        // Manter o enquadramento que funcionava na versão estável:
+        // o relatório HID completo, incluindo o Report ID, vai no data stage.
         val transferred = connection.controlTransfer(
             0x21,
             0x09,
             0x0300 or reportId,
             usbInterface.id,
-            payload,
-            payload.size,
+            report,
+            report.size,
             1200
         )
         lastSetTransfer = transferred
-        return transferred == payload.size
+        return transferred == report.size
     }
 
     private fun getFeature(
@@ -341,20 +339,21 @@ object X11UsbController {
         reportId: Int,
         totalSize: Int
     ): ByteArray? {
-        // O data stage USB não repete o report ID: ele já está em wValue.
-        val payload = ByteArray(totalSize - 1)
+        // O enquadramento completo também é mantido na leitura, como na versão estável.
+        val report = ByteArray(totalSize)
         val transferred = connection.controlTransfer(
             0xA1,
             0x01,
             0x0300 or reportId,
             usbInterface.id,
-            payload,
-            payload.size,
+            report,
+            report.size,
             1200
         )
         lastGetTransfer = transferred
-        if (transferred != payload.size) return null
-        return HidControlReportCodec.reportFromGet(reportId, payload, totalSize)
+        if (transferred != report.size) return null
+        if ((report[0].toInt() and 0xFF) != reportId) return null
+        return report
     }
 
     private fun describeHidDescriptors(
