@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
+import android.hardware.usb.UsbConstants
 import android.view.MotionEvent
 import android.os.Build
 import android.os.Bundle
@@ -49,6 +50,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material3.Slider
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.FilterChip
@@ -65,6 +68,9 @@ class MainActivity : ComponentActivity() {
     private var status by mutableStateOf("Conecte o receptor 2.4 GHz do X11 usando um adaptador OTG.")
     private var details by mutableStateOf("Aguardando dispositivo.")
     private var busy by mutableStateOf(false)
+    private var batteryPercent by mutableIntStateOf(-1)
+    private var batteryCharging by mutableStateOf(false)
+    private var batteryReading by mutableStateOf(false)
     private val permissionAction by lazy { "$packageName.USB_PERMISSION" }
     private val usbConnectionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -125,6 +131,8 @@ class MainActivity : ComponentActivity() {
                 Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF100D10)) {
                     X11Dashboard(
                         status = status, details = details, busy = busy,
+                        batteryPercent = batteryPercent, batteryCharging = batteryCharging,
+                        batteryReading = batteryReading, onReadBattery = ::readBatteryOnce,
                         onScan = ::scanForReceiver,
                         onApplyPolling = ::applyPolling, onApplyDpi = ::applyDpiStages,
                         onApplyLighting = ::applyLighting, onApplyButtonMapping = ::applyButtonMapping
@@ -209,6 +217,69 @@ class MainActivity : ComponentActivity() {
         }.apply { name = "X11-Usb-Command"; isDaemon = true; start() }
     }
 
+    // Leitura pontual: reivindica a interface HID 2 apenas durante uma tentativa curta.
+    // Não mantém thread de monitoramento nem consulta a bateria em segundo plano.
+    private fun readBatteryOnce() {
+        if (batteryReading || busy) return
+        val device = usbManager.deviceList.values.firstOrNull {
+            it.vendorId == X11UsbController.VID && it.productId == X11UsbController.PID_RECEIVER
+        }
+        if (device == null || !usbManager.hasPermission(device)) {
+            status = "Conecte o receptor 2.4 GHz e autorize o acesso USB antes de ler a bateria."
+            return
+        }
+        batteryReading = true
+        Thread {
+            var percent: Int? = null
+            var charging = false
+            var diagnostic = "Nenhum evento de bateria foi recebido nesta tentativa."
+            val connection = usbManager.openDevice(device)
+            if (connection == null) {
+                diagnostic = "Não foi possível abrir o receptor USB."
+            } else {
+                val hid = (0 until device.interfaceCount).map { device.getInterface(it) }
+                    .firstOrNull { it.id == 2 && it.interfaceClass == UsbConstants.USB_CLASS_HID }
+                if (hid == null) {
+                    diagnostic = "Interface HID 2 não encontrada."
+                } else if (!connection.claimInterface(hid, true)) {
+                    diagnostic = "Não foi possível reservar temporariamente a interface HID 2."
+                } else {
+                    try {
+                        val endpoint = (0 until hid.endpointCount).map { hid.getEndpoint(it) }
+                            .firstOrNull { it.direction == UsbConstants.USB_DIR_IN && it.type == UsbConstants.USB_ENDPOINT_XFER_INT }
+                        if (endpoint == null) {
+                            diagnostic = "Endpoint de entrada da interface 2 não encontrado."
+                        } else {
+                            val packet = ByteArray(endpoint.maxPacketSize.coerceAtLeast(8))
+                            val count = connection.bulkTransfer(endpoint, packet, packet.size, 1600)
+                            if (count >= 5) {
+                                val event = X11Protocol.parseBatteryEvent(packet.copyOf(count))
+                                if (event != null) {
+                                    percent = event.first
+                                    charging = event.second
+                                    diagnostic = "Evento válido de bateria recebido pela interface HID 2."
+                                } else diagnostic = "O receptor respondeu, mas o pacote não era um evento de bateria reconhecido."
+                            } else diagnostic = "Nenhum evento espontâneo recebido em 1,6 segundo."
+                        }
+                    } catch (error: Exception) {
+                        diagnostic = "Falha na leitura pontual: ${error.message ?: error.javaClass.simpleName}"
+                    } finally {
+                        try { connection.releaseInterface(hid) } catch (_: Exception) {}
+                    }
+                }
+                connection.close()
+            }
+            runOnUiThread {
+                if (percent != null) {
+                    batteryPercent = percent!!
+                    batteryCharging = charging
+                }
+                details = diagnostic + "\nA interface USB foi liberada ao final da tentativa."
+                batteryReading = false
+            }
+        }.apply { name = "X11-Battery-OneShot"; isDaemon = true; start() }
+    }
+
     private fun applyPolling(hz: Int) {
         withAuthorizedX11 { device -> X11UsbController.setPollingRate(usbManager, device, hz) }
     }
@@ -275,65 +346,17 @@ private fun X11Dashboard(
     status: String,
     details: String,
     busy: Boolean,
+    batteryPercent: Int,
+    batteryCharging: Boolean,
+    batteryReading: Boolean,
+    onReadBattery: () -> Unit,
     onScan: () -> Unit,
     onApplyPolling: (Int) -> Unit,
     onApplyDpi: (List<Int>, Int, Boolean, Boolean) -> Unit,
     onApplyLighting: (Int, List<Int>, Int, Int, Int) -> Unit,
     onApplyButtonMapping: (List<String>) -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF17191D)).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("X11 ARAÚJO", color = Color(0xFFF2F2F2), fontSize = 29.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, letterSpacing = 1.2.sp)
-            Text("CONTROL CENTER", color = Color(0xFFE5484D), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 3.sp)
-            Text("ATTACK SHARK X11", color = Color(0xFF9CA3AF), fontSize = 11.sp, letterSpacing = 1.5.sp)
-            Canvas(Modifier.size(width = 96.dp, height = 118.dp)) {
-                val w = size.width; val h = size.height
-                val p = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(w*.5f,h*.03f); cubicTo(w*.2f,h*.03f,w*.08f,h*.2f,w*.08f,h*.43f)
-                    lineTo(w*.08f,h*.68f); cubicTo(w*.08f,h*.91f,w*.25f,h*.98f,w*.5f,h*.98f)
-                    cubicTo(w*.75f,h*.98f,w*.92f,h*.91f,w*.92f,h*.68f); lineTo(w*.92f,h*.43f)
-                    cubicTo(w*.92f,h*.2f,w*.8f,h*.03f,w*.5f,h*.03f); close()
-                }
-                drawPath(p, Color(0xFFE7E9EC))
-                drawPath(p, Color(0xFF8D949E), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
-                drawLine(Color(0xFF747B85), androidx.compose.ui.geometry.Offset(w*.5f,h*.05f), androidx.compose.ui.geometry.Offset(w*.5f,h*.38f), 2.dp.toPx())
-                drawLine(Color(0xFF747B85), androidx.compose.ui.geometry.Offset(w*.12f,h*.39f), androidx.compose.ui.geometry.Offset(w*.88f,h*.39f), 1.4.dp.toPx())
-                drawRoundRect(Color(0xFF30343B), androidx.compose.ui.geometry.Offset(w*.43f,h*.12f), androidx.compose.ui.geometry.Size(w*.14f,h*.2f), androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()))
-                drawRoundRect(Color(0xFFE5484D), androidx.compose.ui.geometry.Offset(w*.44f,h*.43f), androidx.compose.ui.geometry.Size(w*.12f,h*.025f), androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
-            }
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF22262D)),
-            shape = RoundedCornerShape(20.dp)
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Box(
-                        Modifier.size(10.dp).background(
-                            if (busy) Color(0xFFFFC857) else if (status.contains("reconhecido", ignoreCase = true) || status.contains("configuração", ignoreCase = true)) Color(0xFF45D483) else Color(0xFFFF626B),
-                            androidx.compose.foundation.shape.CircleShape
-                        )
-                    )
-                    Text("CONEXÃO 2.4 GHz / USB", color = Color(0xFFFF737A), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.sp)
-                }
-                Text(status, style = MaterialTheme.typography.bodyLarge, color = Color(0xFFF3F4F6))
-                Button(
-                    onClick = onScan,
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(if (busy) "VERIFICANDO..." else "CONECTAR / VERIFICAR")
-                }
-            }
-        }
-
-        var diagnosticExpanded by remember { mutableStateOf(false) }
+            var diagnosticExpanded by remember { mutableStateOf(false) }
         val dpiValues = remember { mutableStateListOf("800", "1600", "2400", "3200", "5000", "22000") }
         var activeDpiStage by remember { mutableIntStateOf(2) }
         var angleSnap by remember { mutableStateOf(false) }
@@ -358,9 +381,18 @@ private fun X11Dashboard(
             "Voltar no navegador" to "browser_back", "Avançar no navegador" to "browser_forward"
         )
         var expandedSection by remember { mutableStateOf("performance") }
-
-
-        Card(modifier = Modifier.fillMaxWidth()) {
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize().background(Color(0xFF101216))
+    ) {
+        val desktopLayout = maxWidth >= 760.dp && maxHeight >= 420.dp
+        if (desktopLayout) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "performance") "" else "performance" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -442,8 +474,7 @@ private fun X11Dashboard(
 
             }
         }
-
-        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
+                            Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "buttons") "" else "buttons" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -486,8 +517,40 @@ private fun X11Dashboard(
 
             }
         }
-
-        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
+                }
+                Column(Modifier.weight(1.12f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    X11Hero()
+                    Spacer(Modifier.height(14.dp))
+                            Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF22262D)),
+            shape = RoundedCornerShape(20.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Box(
+                        Modifier.size(10.dp).background(
+                            if (busy) Color(0xFFFFC857) else if (status.contains("reconhecido", ignoreCase = true) || status.contains("configuração", ignoreCase = true)) Color(0xFF45D483) else Color(0xFFFF626B),
+                            androidx.compose.foundation.shape.CircleShape
+                        )
+                    )
+                    Text("CONEXÃO 2.4 GHz / USB", color = Color(0xFFFF737A), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.sp)
+                }
+                Text(status, style = MaterialTheme.typography.bodyLarge, color = Color(0xFFF3F4F6))
+                Button(
+                    onClick = onScan,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(if (busy) "VERIFICANDO..." else "CONECTAR / VERIFICAR")
+                }
+            }
+        }
+                    BatteryPanel(batteryPercent, batteryCharging, batteryReading, onReadBattery, busy)
+                }
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "rgb") "" else "rgb" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -617,7 +680,7 @@ private fun X11Dashboard(
 
             }
         }
-        Card(
+                            Card(
             modifier = Modifier.fillMaxWidth(),
             colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B2A38)),
             shape = RoundedCornerShape(18.dp)
@@ -642,10 +705,383 @@ private fun X11Dashboard(
                 }
             }
         }
-
-        Text(
+                            Text(
             "As alterações de DPI, polling e iluminação são verificadas por leitura. A validação final depende do receptor físico no Galaxy S10 Plus.",
             style = MaterialTheme.typography.bodySmall
         )
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                X11Hero()
+                        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF22262D)),
+            shape = RoundedCornerShape(20.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Box(
+                        Modifier.size(10.dp).background(
+                            if (busy) Color(0xFFFFC857) else if (status.contains("reconhecido", ignoreCase = true) || status.contains("configuração", ignoreCase = true)) Color(0xFF45D483) else Color(0xFFFF626B),
+                            androidx.compose.foundation.shape.CircleShape
+                        )
+                    )
+                    Text("CONEXÃO 2.4 GHz / USB", color = Color(0xFFFF737A), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.sp)
+                }
+                Text(status, style = MaterialTheme.typography.bodyLarge, color = Color(0xFFF3F4F6))
+                Button(
+                    onClick = onScan,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(if (busy) "VERIFICANDO..." else "CONECTAR / VERIFICAR")
+                }
+            }
+        }
+                BatteryPanel(batteryPercent, batteryCharging, batteryReading, onReadBattery, busy)
+                        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "performance") "" else "performance" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("DESEMPENHO", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                        Text("Polling rate e seis níveis de DPI", color = Color(0xFF9CA3AF), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(if (expandedSection == "performance") "−" else "+", color = Color(0xFFE5484D), fontSize = 22.sp)
+                }
+                if (expandedSection == "performance") {
+
+                Text("Polling rate (configuração do mouse)")
+                Button(onClick = { onApplyPolling(125) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 125 Hz") }
+                Button(onClick = { onApplyPolling(250) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 250 Hz") }
+                Button(onClick = { onApplyPolling(500) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 500 Hz") }
+                Button(onClick = { onApplyPolling(1000) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 1000 Hz") }
+                Text("A confirmação aparece no resultado: ACK recebido + leitura do relatório 0x06 igual ao valor enviado.", style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(8.dp))
+                Text("Seis estágios de DPI · máximo 22.000", style = MaterialTheme.typography.titleSmall)
+                Text("Selecione qual estágio ficará ativo no mouse:", style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    (1..6).forEach { stage ->
+                        FilterChip(
+                            selected = activeDpiStage == stage,
+                            onClick = {
+                                activeDpiStage = stage
+                                val parsedStages = dpiValues.map { it.toIntOrNull() }
+                                if (parsedStages.all { it != null && it in 50..22000 }) {
+                                    onApplyDpi(parsedStages.filterNotNull(), stage, angleSnap, rippleControl)
+                                }
+                            },
+                            enabled = !busy && dpiValues.all { value -> value.toIntOrNull()?.let { it in 50..22000 } == true },
+                            label = { Text("${stage}") }
+                        )
+                    }
+                }
+                dpiValues.forEachIndexed { index, value ->
+                    Column {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Estágio ${index + 1}", color = if (activeDpiStage == index + 1) Color(0xFFE34B52) else Color(0xFFADB3BD))
+                            Text("${value} DPI", color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        }
+                        Slider(
+                            value = (value.toIntOrNull() ?: 800).coerceIn(50, 22000).toFloat(),
+                            onValueChange = {
+                                val rawDpi = it.toInt().coerceIn(50, 22000)
+                                // O protocolo do X11 aceita passos de 50 DPI até 10.000
+                                // e de 100 DPI acima disso; arredondar evita comandos inválidos.
+                                val snappedDpi = if (rawDpi <= 10000) {
+                                    ((rawDpi + 25) / 50) * 50
+                                } else {
+                                    ((rawDpi + 50) / 100) * 100
+                                }
+                                dpiValues[index] = snappedDpi.coerceIn(50, 22000).toString()
+                            },
+                            valueRange = 50f..22000f,
+                            enabled = !busy,
+                            steps = 0
+                        )
+                    }
+                }
+                Text("Limite oficial do Attack Shark X11: 22.000 DPI.", color = Color(0xFFADB3BD), style = MaterialTheme.typography.bodySmall)
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Text("Angle Snap")
+                    Switch(checked = angleSnap, onCheckedChange = { angleSnap = it }, enabled = !busy)
+                }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Text("Ripple Control")
+                    Switch(checked = rippleControl, onCheckedChange = { rippleControl = it }, enabled = !busy)
+                }
+                Button(
+                    onClick = {
+                        val parsed = dpiValues.map { it.toIntOrNull() }
+                        if (parsed.all { it != null }) onApplyDpi(parsed.filterNotNull(), activeDpiStage, angleSnap, rippleControl)
+                    },
+                    enabled = !busy && dpiValues.all { value -> value.toIntOrNull()?.let { it in 50..22000 } == true },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Aplicar DPI e ativar estágio ${activeDpiStage}") }
+                }
+
+            }
+        }
+                        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "buttons") "" else "buttons" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("MAPEAMENTO DOS BOTÕES", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                        Text("Funções dos cinco botões configuráveis", color = Color(0xFF9CA3AF), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(if (expandedSection == "buttons") "−" else "+", color = Color(0xFFE5484D), fontSize = 22.sp)
+                }
+                if (expandedSection == "buttons") {
+
+                Text("Escolha a função dos cinco botões configuráveis. O botão físico de DPI e a roda permanecem com as funções originais.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFC2B0B2))
+                buttonActions.forEachIndexed { index, action ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(buttonNames[index], modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Box {
+                            androidx.compose.material3.TextButton(onClick = { expandedButtonMenu = index }, enabled = !busy) {
+                                Text(buttonOptions.firstOrNull { it.second == action }?.first ?: action)
+                            }
+                            androidx.compose.material3.DropdownMenu(
+                                expanded = expandedButtonMenu == index,
+                                onDismissRequest = { expandedButtonMenu = -1 }
+                            ) {
+                                buttonOptions.forEach { option ->
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text(option.first) },
+                                        onClick = { buttonActions[index] = option.second; expandedButtonMenu = -1 }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Button(
+                    onClick = { onApplyButtonMapping(buttonActions.toList()) },
+                    enabled = !busy && "left" in buttonActions,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Aplicar mapeamento dos botões") }
+                Text("O receptor confirma o envio, mas o protocolo não permite reler esse mapa. É necessário pressionar os botões para validar o resultado.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFC2B0B2))
+                }
+
+            }
+        }
+                        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "rgb") "" else "rgb" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("ILUMINAÇÃO RGB", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                        Text("Cores, efeitos, brilho e debounce", color = Color(0xFF9CA3AF), style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(if (expandedSection == "rgb") "−" else "+", color = Color(0xFFE5484D), fontSize = 22.sp)
+                }
+                if (expandedSection == "rgb") {
+
+                Box(
+                    Modifier.fillMaxWidth().height(72.dp)
+                        .background(
+                            Brush.linearGradient(listOf(Color(red, green, blue).copy(alpha = 0.28f), Color(0xFF202A45))),
+                            RoundedCornerShape(16.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("X11 RGB", color = Color(red, green, blue), style = MaterialTheme.typography.titleLarge)
+                }
+
+                fun sendLighting(
+                    mode: Int = lightingMode,
+                    r: Float = red,
+                    g: Float = green,
+                    b: Float = blue,
+                    currentSpeed: Float = speed,
+                    currentBrightness: Float = brightness,
+                    currentDebounce: Float = debounce
+                ) {
+                    onApplyLighting(
+                        mode,
+                        listOf((r * 255).toInt(), (g * 255).toInt(), (b * 255).toInt()),
+                        currentSpeed.toInt(),
+                        currentBrightness.toInt(),
+                        currentDebounce.toInt()
+                    )
+                }
+
+                Text("Cores rápidas", style = MaterialTheme.typography.titleSmall)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    listOf(
+                        Color(0xFF39E58C), Color(0xFF398BFF), Color(0xFFAA65FF), Color(0xFFFF5FA2),
+                        Color(0xFFFF4545), Color(0xFF36E4E8), Color(0xFFFFD34D), Color.White
+                    ).forEach { color ->
+                        androidx.compose.material3.Surface(
+                            onClick = {
+                                red = color.red
+                                green = color.green
+                                blue = color.blue
+                                sendLighting(r = color.red, g = color.green, b = color.blue)
+                            },
+                            enabled = !busy,
+                            color = color,
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            modifier = Modifier.weight(1f).size(30.dp)
+                        ) {}
+                    }
+                }
+                Text("Toque em uma cor para aplicar imediatamente.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFC2B0B2))
+
+                Text("Efeito de iluminação", style = MaterialTheme.typography.titleSmall)
+                val modes = listOf("Desligada", "Fixa", "Respiração", "Neon", "Ciclo de cores", "DPI fixo", "DPI respirando")
+                modes.forEachIndexed { index, name ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = lightingMode == index,
+                            onClick = {
+                                lightingMode = index
+                                sendLighting(mode = index)
+                            },
+                            enabled = !busy
+                        )
+                        Text(name)
+                    }
+                }
+
+                Text("Ajustes finos", style = MaterialTheme.typography.titleSmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Brilho", color = Color(0xFFE7E1E2))
+                    Text("${(brightness / 8f * 100).toInt()}%", color = Color(0xFFFF8585), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                }
+                Slider(
+                    value = brightness,
+                    onValueChange = { brightness = it },
+                    onValueChangeFinished = { sendLighting(currentBrightness = brightness) },
+                    valueRange = 1f..8f,
+                    steps = 6,
+                    enabled = !busy
+                )
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Velocidade", color = Color(0xFFE7E1E2))
+                    Text("${speed.toInt()}/8", color = Color(0xFFFF8585), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                }
+                Slider(
+                    value = speed,
+                    onValueChange = { speed = it },
+                    onValueChangeFinished = { sendLighting(currentSpeed = speed) },
+                    valueRange = 4f..8f,
+                    steps = 3,
+                    enabled = !busy
+                )
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Debounce dos botões", color = Color(0xFFE7E1E2))
+                    Text("${debounce.toInt()} ms", color = Color(0xFFFF8585), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                }
+                Slider(
+                    value = debounce,
+                    onValueChange = { debounce = it },
+                    onValueChangeFinished = { sendLighting(currentDebounce = debounce) },
+                    valueRange = 2f..25f,
+                    steps = 22,
+                    enabled = !busy
+                )
+                Text(
+                    "As cores, os efeitos e os ajustes são enviados automaticamente ao mouse. Não é necessário botão Aplicar.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFC2B0B2)
+                )
+                }
+
+            }
+        }
+                        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B2A38)),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { diagnosticExpanded = !diagnosticExpanded },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("DIAGNÓSTICO USB", color = Color(0xFF7DD3FC), style = MaterialTheme.typography.titleSmall, letterSpacing = 1.sp)
+                        Text(
+                            if (diagnosticExpanded) "Informações técnicas do receptor" else "Toque para consultar os detalhes da conexão",
+                            color = Color(0xFFB7C9D8),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Text(if (diagnosticExpanded) "⌃" else "⌄", color = Color(0xFF7DD3FC), fontSize = 24.sp)
+                }
+                if (diagnosticExpanded) {
+                    Text(details, style = MaterialTheme.typography.bodySmall, color = Color(0xFFE0EAF2))
+                }
+            }
+        }
+                        Text(
+            "As alterações de DPI, polling e iluminação são verificadas por leitura. A validação final depende do receptor físico no Galaxy S10 Plus.",
+            style = MaterialTheme.typography.bodySmall
+        )
+            }
+        }
     }
 }
+
+@androidx.compose.runtime.Composable
+private fun X11Hero() {
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text("X11 ARAÚJO", color = Color(0xFFF5F5F5), fontSize = 30.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, letterSpacing = 1.8.sp)
+        Text("CONTROL CENTER", color = Color(0xFFEF454D), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 3.5.sp)
+        Text("ATTACK SHARK X11", color = Color(0xFF9AA2AE), fontSize = 11.sp, letterSpacing = 1.8.sp)
+        Canvas(Modifier.size(width = 174.dp, height = 208.dp)) {
+            val w = size.width; val h = size.height
+            val p = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w*.5f,h*.025f); cubicTo(w*.19f,h*.025f,w*.07f,h*.18f,w*.07f,h*.42f)
+                lineTo(w*.07f,h*.72f); cubicTo(w*.07f,h*.93f,w*.25f,h*.985f,w*.5f,h*.985f)
+                cubicTo(w*.75f,h*.985f,w*.93f,h*.93f,w*.93f,h*.72f); lineTo(w*.93f,h*.42f)
+                cubicTo(w*.93f,h*.18f,w*.81f,h*.025f,w*.5f,h*.025f); close()
+            }
+            drawPath(p, Color(0xFF202329))
+            drawPath(p, Color(0xFF626A75), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+            drawLine(Color(0xFF858C96), androidx.compose.ui.geometry.Offset(w*.5f,h*.04f), androidx.compose.ui.geometry.Offset(w*.5f,h*.37f), 2.dp.toPx())
+            drawLine(Color(0xFF555D68), androidx.compose.ui.geometry.Offset(w*.105f,h*.39f), androidx.compose.ui.geometry.Offset(w*.895f,h*.39f), 1.5.dp.toPx())
+            drawRoundRect(Color(0xFF08090B), androidx.compose.ui.geometry.Offset(w*.425f,h*.11f), androidx.compose.ui.geometry.Size(w*.15f,h*.22f), androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()))
+            drawRoundRect(Color(0xFFB8BEC7), androidx.compose.ui.geometry.Offset(w*.447f,h*.43f), androidx.compose.ui.geometry.Size(w*.106f,h*.018f), androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+            drawRoundRect(Color(0xFF8B252B).copy(alpha=.7f), androidx.compose.ui.geometry.Offset(w*.37f,h*.83f), androidx.compose.ui.geometry.Size(w*.26f,h*.012f), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun BatteryPanel(percent: Int, charging: Boolean, reading: Boolean, onRead: () -> Unit, busy: Boolean) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF191D24)),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.width(48.dp).height(25.dp).background(Color.Transparent), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    drawRoundRect(Color(0xFF9AA3AF), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
+                    drawRoundRect(Color(0xFF9AA3AF), topLeft = androidx.compose.ui.geometry.Offset(size.width*.92f,size.height*.3f), size = androidx.compose.ui.geometry.Size(size.width*.08f,size.height*.4f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+                    if (percent >= 0) drawRoundRect(if (percent <= 20) Color(0xFFE85B61) else Color(0xFF50C98B), topLeft = androidx.compose.ui.geometry.Offset(3.dp.toPx(),3.dp.toPx()), size = androidx.compose.ui.geometry.Size((size.width*.84f*(percent.coerceIn(0,100)/100f)).coerceAtLeast(0f),(size.height-6.dp.toPx())), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+                }
+                Text(if (percent >= 0) "$percent" else "—", color = Color.White, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("BATERIA", color = Color.White, style = MaterialTheme.typography.labelLarge, letterSpacing = 1.sp)
+                Text(if (percent >= 0) if (charging) "Carregando · $percent%" else "Carga recebida · $percent%" else "Sem leitura recebida", color = Color(0xFFADB5C1), style = MaterialTheme.typography.bodySmall)
+            }
+            androidx.compose.material3.TextButton(onClick = onRead, enabled = !reading && !busy) {
+                Text(if (reading) "LENDO..." else "ATUALIZAR", color = Color(0xFFFF737A), fontSize = 10.sp)
+            }
+        }
+    }
+}
+
