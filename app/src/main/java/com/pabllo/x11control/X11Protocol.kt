@@ -58,6 +58,39 @@ object X11Protocol {
         }
         return DpiReadback(values, active, (report[3].toInt() and 1) != 0, (report[4].toInt() and 1) != 0)
     }
+
+    data class LightingReadback(
+        val mode: Int, val speed: Int, val brightness: Int,
+        val red: Int, val green: Int, val blue: Int,
+        val sleepMinutes: Int, val deepSleepMinutes: Int, val debounce: Int
+    )
+
+    /** Decode report 0x05 only when its header, checksum and field ranges are valid. */
+    fun decodeLightingReadback(report: ByteArray): LightingReadback? {
+        if (report.size < 15 ||
+            (report[0].toInt() and 0xFF) != 0x05 ||
+            (report[1].toInt() and 0xFF) != 0x0F ||
+            (report[2].toInt() and 0xFF) != 0x01) return null
+        var sum = 0
+        for (i in 3..10) sum = (sum + (report[i].toInt() and 0xFF)) and 0xFFFF
+        val expected = ((report[11].toInt() and 0xFF) shl 8) or (report[12].toInt() and 0xFF)
+        if (sum != expected) return null
+        val mode = (report[3].toInt() and 0xF0) ushr 4
+        val speedCode = report[4].toInt() and 0x0F
+        val brightness = report[5].toInt() and 0x0F
+        val deepSleep = (report[4].toInt() and 0xF0) or ((report[5].toInt() and 0xF0) ushr 4)
+        val sleep = report[9].toInt() and 0xFF
+        val debounce = report[10].toInt() and 0xFF
+        if (mode !in 0..6 || speedCode !in 1..5 || brightness !in 1..8 ||
+            deepSleep !in 1..60 || sleep !in 1..60 || debounce !in 2..25) return null
+        if (mode != 1 && mode != 5 && brightness != 8) return null
+        return LightingReadback(
+            mode, 9 - speedCode, brightness,
+            report[6].toInt() and 0xFF, report[7].toInt() and 0xFF, report[8].toInt() and 0xFF,
+            sleep, deepSleep, debounce
+        )
+    }
+
     fun decodePollingRate(report: ByteArray): Int? {
         if (report.size < 5 || (report[0].toInt() and 0xFF) != 0x06 || (report[1].toInt() and 0xFF) != 0x09) return null
         return when (report[3].toInt() and 0xFF) { 0x08 -> 125; 0x04 -> 250; 0x02 -> 500; 0x01 -> 1000; else -> null }
