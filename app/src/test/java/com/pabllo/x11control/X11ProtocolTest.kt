@@ -14,6 +14,13 @@ class X11ProtocolTest {
     }
 
     @Test
+    fun modelIdentityIsReadFromInputEvent() {
+        assertEquals(0x55, X11Protocol.parseModelEvent(byteArrayOf(0x03, 0x55, 0x40, 0x01, 0x54)))
+        assertEquals(null, X11Protocol.parseModelEvent(byteArrayOf(0x0B, 0x08, 0x01, 0x12)))
+        assertEquals(null, X11Protocol.parseModelEvent(byteArrayOf(0x03)))
+    }
+
+    @Test
     fun pollingReportsMatchDocumentedCodesAndComplement() {
         val expectedCodes = mapOf(125 to 0x08, 250 to 0x04, 500 to 0x02, 1000 to 0x01)
         expectedCodes.forEach { (hz, code) ->
