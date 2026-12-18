@@ -75,7 +75,8 @@ object X11UsbController {
                         appendLine("Iluminação: $modeName")
                         appendLine()
                         append("Leitura realizada sem alterar as configurações do mouse.")
-                    }                return UsbInspectionResult("X11 identificado e leitura de configurações concluída.", report)
+                    }
+                return UsbInspectionResult("X11 identificado e leitura de configurações concluída.", report)
             }
 
             return UsbInspectionResult(

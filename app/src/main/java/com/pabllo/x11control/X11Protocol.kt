@@ -40,10 +40,15 @@ object X11Protocol {
         for (i in 0 until count) {
             val code = report[8 + i].toInt() and 0xFF
             val high = report[16 + i].toInt() and 0xFF
-            val step = if ((highMask and (1 shl i)) != 0) kotlin.math.round(code * 170.2 / 100.0 + 100.0).toInt() else {
-                val index = sensorCodes.indexOf(code)
-                if (index < 0 || high !in 0..1) return null
-                index
+            val index = sensorCodes.indexOf(code)
+            if (index < 0 || high !in 0..1) return null
+            val isHighDpi = (highMask and (1 shl i)) != 0
+            val step = when {
+                isHighDpi && high == 0 -> index + 100
+                isHighDpi && high == 1 -> kotlin.math.round(code * 170.2 / 100.0 + 100.0).toInt()
+                !isHighDpi && high == 1 && index in 201..220 -> index
+                !isHighDpi && high == 0 && index <= 200 -> index
+                else -> return null
             }
             val dpi = if (step <= 200) step * 50 else (step - 100) * 100
             if (dpi !in 50..22000) return null
