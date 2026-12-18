@@ -487,31 +487,123 @@ private fun X11Dashboard(
         }
 
         Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Iluminação RGB", style = MaterialTheme.typography.titleMedium)
-                Box(Modifier.fillMaxWidth().height(64.dp).background(Brush.linearGradient(listOf(Color(red, green, blue).copy(alpha = 0.3f), Color(0xFF202A45))), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.fillMaxWidth().height(72.dp)
+                        .background(
+                            Brush.linearGradient(listOf(Color(red, green, blue).copy(alpha = 0.28f), Color(0xFF202A45))),
+                            RoundedCornerShape(16.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
                     Text("X11 RGB", color = Color(red, green, blue), style = MaterialTheme.typography.titleLarge)
                 }
+
+                fun sendLighting(
+                    mode: Int = lightingMode,
+                    r: Float = red,
+                    g: Float = green,
+                    b: Float = blue,
+                    currentSpeed: Float = speed,
+                    currentBrightness: Float = brightness,
+                    currentDebounce: Float = debounce
+                ) {
+                    onApplyLighting(
+                        mode,
+                        listOf((r * 255).toInt(), (g * 255).toInt(), (b * 255).toInt()),
+                        currentSpeed.toInt(),
+                        currentBrightness.toInt(),
+                        currentDebounce.toInt()
+                    )
+                }
+
+                Text("Cores rápidas", style = MaterialTheme.typography.titleSmall)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    listOf(
+                        Color(0xFF39E58C), Color(0xFF398BFF), Color(0xFFAA65FF), Color(0xFFFF5FA2),
+                        Color(0xFFFF4545), Color(0xFF36E4E8), Color(0xFFFFD34D), Color.White
+                    ).forEach { color ->
+                        androidx.compose.material3.Surface(
+                            onClick = {
+                                red = color.red
+                                green = color.green
+                                blue = color.blue
+                                sendLighting(r = color.red, g = color.green, b = color.blue)
+                            },
+                            enabled = !busy,
+                            color = color,
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            modifier = Modifier.weight(1f).size(30.dp)
+                        ) {}
+                    }
+                }
+                Text("Toque em uma cor para aplicar imediatamente.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFC2B0B2))
+
+                Text("Efeito de iluminação", style = MaterialTheme.typography.titleSmall)
                 val modes = listOf("Desligada", "Fixa", "Respiração", "Neon", "Ciclo de cores", "DPI fixo", "DPI respirando")
                 modes.forEachIndexed { index, name ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = lightingMode == index, onClick = { lightingMode = index }, enabled = !busy)
+                        RadioButton(
+                            selected = lightingMode == index,
+                            onClick = {
+                                lightingMode = index
+                                sendLighting(mode = index)
+                            },
+                            enabled = !busy
+                        )
                         Text(name)
                     }
                 }
-                Text("Paleta rápida")
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    listOf(Color(0xFF39E58C), Color(0xFF398BFF), Color(0xFFAA65FF), Color(0xFFFF5FA2), Color(0xFFFF4545), Color(0xFF36E4E8), Color(0xFFFFD34D), Color.White).forEach { color ->
-                        androidx.compose.material3.Surface(onClick = { red = color.red; green = color.green; blue = color.blue }, color = color, shape = androidx.compose.foundation.shape.CircleShape, modifier = Modifier.size(27.dp)) {}
-                    }
+
+                Text("Ajustes finos", style = MaterialTheme.typography.titleSmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Brilho", color = Color(0xFFE7E1E2))
+                    Text("${(brightness / 8f * 100).toInt()}%", color = Color(0xFFFF8585), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                 }
-                Text("Vermelho: \${(red * 255).toInt()}"); Slider(red, { red = it }, valueRange = 0f..1f)
-                Text("Verde: \${(green * 255).toInt()}"); Slider(green, { green = it }, valueRange = 0f..1f)
-                Text("Azul: \${(blue * 255).toInt()}"); Slider(blue, { blue = it }, valueRange = 0f..1f)
-                Text("Velocidade: \${speed.toInt()}"); Slider(speed, { speed = it }, valueRange = 4f..8f, steps = 3)
-                Text("Brilho: \${(brightness / 8f * 100).toInt()}%"); Slider(brightness, { brightness = it }, valueRange = 1f..8f, steps = 6)
-                Text("Debounce: \${debounce.toInt()} ms"); Slider(debounce, { debounce = it }, valueRange = 2f..25f, steps = 22)
-                Button(onClick = { onApplyLighting(lightingMode, listOf((red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt()), speed.toInt(), brightness.toInt(), debounce.toInt()) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar RGB e debounce") }
+                Slider(
+                    value = brightness,
+                    onValueChange = { brightness = it },
+                    onValueChangeFinished = { sendLighting(currentBrightness = brightness) },
+                    valueRange = 1f..8f,
+                    steps = 6,
+                    enabled = !busy
+                )
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Velocidade", color = Color(0xFFE7E1E2))
+                    Text("${speed.toInt()}/8", color = Color(0xFFFF8585), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                }
+                Slider(
+                    value = speed,
+                    onValueChange = { speed = it },
+                    onValueChangeFinished = { sendLighting(currentSpeed = speed) },
+                    valueRange = 4f..8f,
+                    steps = 3,
+                    enabled = !busy
+                )
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Debounce dos botões", color = Color(0xFFE7E1E2))
+                    Text("${debounce.toInt()} ms", color = Color(0xFFFF8585), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                }
+                Slider(
+                    value = debounce,
+                    onValueChange = { debounce = it },
+                    onValueChangeFinished = { sendLighting(currentDebounce = debounce) },
+                    valueRange = 2f..25f,
+                    steps = 22,
+                    enabled = !busy
+                )
+                Text(
+                    "As cores, os efeitos e os ajustes são enviados automaticamente ao mouse. Não é necessário botão Aplicar.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFC2B0B2)
+                )
             }
         }
         Text(
