@@ -21,8 +21,8 @@ android {
         applicationId = "com.pabllo.x11control"
         minSdk = 26
         targetSdk = 35
-        versionCode = 42
-        versionName = "0.2.32" // themed battery and charging status panel
+        versionCode = 43
+        versionName = "0.2.33" // animated battery level and visible dashboard panel
     }
 
     signingConfigs {
