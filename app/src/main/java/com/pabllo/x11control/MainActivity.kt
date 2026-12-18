@@ -531,6 +531,7 @@ private fun X11Dashboard(
                 Column(Modifier.weight(1.12f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     X11Hero()
                     Spacer(Modifier.height(8.dp))
+                    BatteryPanel(percent = batteryPercent, charging = batteryCharging, reading = batteryReading, onRead = onReadBattery, busy = busy)
                     androidx.compose.material3.Surface(
                         onClick = onScan,
                         enabled = !busy,
@@ -724,6 +725,7 @@ private fun X11Dashboard(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 X11Hero()
+                BatteryPanel(percent = batteryPercent, charging = batteryCharging, reading = batteryReading, onRead = onReadBattery, busy = busy)
                         androidx.compose.material3.Surface(
                     onClick = onScan,
                     enabled = !busy,
@@ -1121,7 +1123,7 @@ private fun BatteryPanel(percent: Int, charging: Boolean, reading: Boolean, onRe
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("BATERIA", color = Color.White, style = MaterialTheme.typography.labelLarge, letterSpacing = 1.sp)
-                Text(if (percent >= 0) if (charging) "Carregando · $percent%" else "Carga recebida · $percent%" else "Sem leitura recebida", color = Color(0xFFADB5C1), style = MaterialTheme.typography.bodySmall)
+                Text(if (percent < 0) "Sem leitura recebida" else when { charging -> "⚡ Carregando · $percent%"; percent >= 100 -> "Carga completa · 100%"; else -> "Descarregando · $percent%" }, color = Color(0xFFADB5C1), style = MaterialTheme.typography.bodySmall)
             }
             androidx.compose.material3.TextButton(onClick = onRead, enabled = !reading && !busy) {
                 Text(if (reading) "LENDO..." else "ATUALIZAR", color = Color(0xFFFF737A), fontSize = 10.sp)

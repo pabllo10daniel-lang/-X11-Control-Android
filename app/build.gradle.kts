@@ -21,8 +21,8 @@ android {
         applicationId = "com.pabllo.x11control"
         minSdk = 26
         targetSdk = 35
-        versionCode = 40
-        versionName = "0.2.30" // freestyle graffiti typography refresh
+        versionCode = 41
+        versionName = "0.2.31" // battery status panel and charging state
     }
 
     signingConfigs {
