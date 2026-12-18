@@ -341,6 +341,11 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 status = result.status
                 details = result.details
+                if (result.dpiStages != null) deviceDpiStages = result.dpiStages
+                if (result.activeDpiStage != null) deviceActiveDpiStage = result.activeDpiStage
+                if (result.angleSnap != null) deviceAngleSnap = result.angleSnap
+                if (result.rippleControl != null) deviceRippleControl = result.rippleControl
+                if (result.pollingRate != null) devicePollingRate = result.pollingRate
                 busy = false
             }
         }.apply { name = "X11-Usb-Inspect"; isDaemon = true; start() }
