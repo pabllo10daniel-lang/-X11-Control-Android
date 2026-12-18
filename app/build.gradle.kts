@@ -21,8 +21,8 @@ android {
         applicationId = "com.pabllo.x11control"
         minSdk = 26
         targetSdk = 35
-        versionCode = 45
-        versionName = "0.2.35" // animated battery level and visible dashboard panel
+        versionCode = 46
+        versionName = "0.2.36" // responsive DPI controls and instant toggle apply
     }
 
     signingConfigs {

@@ -36,6 +36,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardActions
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.material3.Surface
@@ -394,6 +396,38 @@ private fun X11Dashboard(
             "Voltar no navegador" to "browser_back", "Avançar no navegador" to "browser_forward"
         )
         var expandedSection by remember { mutableStateOf("performance") }
+
+        fun commitDpi(
+            stage: Int = activeDpiStage,
+            angle: Boolean = angleSnap,
+            ripple: Boolean = rippleControl
+        ) {
+            val values = dpiValues.map { it.toIntOrNull() }
+            val valid = values.all { dpi ->
+                dpi != null && dpi in 50..22000 &&
+                    if (dpi <= 10000) dpi % 50 == 0 else dpi % 100 == 0
+            }
+            if (valid) onApplyDpi(values.filterNotNull(), stage, angle, ripple)
+        }
+
+        fun changeDpi(index: Int, direction: Int) {
+            val current = dpiValues[index].toIntOrNull() ?: 800
+            val next = if (direction > 0) {
+                if (current < 10000) (current + 50).coerceAtMost(10000)
+                else (current + 100).coerceAtMost(22000)
+            } else {
+                if (current > 10000) (current - 100).coerceAtLeast(10000)
+                else (current - 50).coerceAtLeast(50)
+            }
+            dpiValues[index] = next.toString()
+            commitDpi()
+        }
+
+        fun snapDpi(raw: Int): Int {
+            val bounded = raw.coerceIn(50, 22000)
+            return if (bounded <= 10000) ((bounded + 25) / 50) * 50
+            else 10000 + (((bounded - 10000 + 50) / 100) * 100)
+        }
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().background(Color(0xFF2E3B3E))
     ) {
@@ -506,19 +540,19 @@ private fun X11Dashboard(
                             selected = activeDpiStage == stage,
                             onClick = {
                                 activeDpiStage = stage
-                                val parsedStages = dpiValues.map { it.toIntOrNull() }
-                                if (parsedStages.all { it != null && it in 50..22000 }) {
-                                    onApplyDpi(parsedStages.filterNotNull(), stage, angleSnap, rippleControl)
-                                }
+                                commitDpi(stage = stage)
                             },
-                            enabled = !busy && dpiValues.all { value -> value.toIntOrNull()?.let { it in 50..22000 } == true },
+                            enabled = !busy && dpiValues.all { value ->
+                                value.toIntOrNull()?.let { it in 50..22000 && if (it <= 10000) it % 50 == 0 else it % 100 == 0 } == true
+                            },
                             label = { Text("${stage}") }
                         )
                     }
                 }
                 Text("ESTÁGIOS DE DPI", color = Color(0xFFE8EEEE), style = MaterialTheme.typography.labelLarge, letterSpacing = 1.2.sp)
+                Text("Ajuste instantâneo: arraste a barra, use +/− ou digite o valor. A alteração é enviada ao soltar/confirmar.", style = MaterialTheme.typography.bodySmall)
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(174.dp),
+                    modifier = Modifier.fillMaxWidth().height(252.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -530,23 +564,38 @@ private fun X11Dashboard(
                         ) {
                             Text("${index + 1}", color = if (activeDpiStage == index + 1) Color(0xFFFF5962) else Color(0xFF9EACAE), fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                             Box(
-                                modifier = Modifier.width(34.dp).height(126.dp),
+                                modifier = Modifier.width(48.dp).height(180.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Slider(
                                     value = (value.toIntOrNull() ?: 800).coerceIn(50, 22000).toFloat(),
-                                    onValueChange = {
-                                        val rawDpi = it.toInt().coerceIn(50, 22000)
-                                        val snappedDpi = if (rawDpi <= 10000) ((rawDpi + 25) / 50) * 50 else ((rawDpi + 50) / 100) * 100
-                                        dpiValues[index] = snappedDpi.coerceIn(50, 22000).toString()
-                                    },
+                                    onValueChange = { dpiValues[index] = snapDpi(it.toInt()).toString() },
+                                    onValueChangeFinished = { commitDpi() },
                                     valueRange = 50f..22000f,
                                     enabled = !busy,
                                     steps = 0,
-                                    modifier = Modifier.width(126.dp).height(34.dp).graphicsLayer { rotationZ = -90f }
+                                    modifier = Modifier.width(180.dp).height(48.dp).graphicsLayer { rotationZ = -90f }
                                 )
                             }
-                            Text(value, color = Color.White, fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
+                            Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.IconButton(onClick = { changeDpi(index, -1) }, enabled = !busy && (value.toIntOrNull() ?: 800) > 50, modifier = Modifier.size(25.dp)) {
+                                    Text("−", color = Color.White, fontSize = 15.sp)
+                                }
+                                androidx.compose.material3.IconButton(onClick = { changeDpi(index, 1) }, enabled = !busy && (value.toIntOrNull() ?: 800) < 22000, modifier = Modifier.size(25.dp)) {
+                                    Text("+", color = Color.White, fontSize = 15.sp)
+                                }
+                            }
+                            OutlinedTextField(
+                                value = value,
+                                onValueChange = { typed -> if (typed.length <= 5 && typed.all { it.isDigit() }) dpiValues[index] = typed },
+                                modifier = Modifier.width(62.dp).height(58.dp),
+                                singleLine = true,
+                                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 10.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { commitDpi() }),
+                                enabled = !busy,
+                                label = { Text("DPI", fontSize = 8.sp) }
+                            )
                             Box(
                                 Modifier.size(7.dp).background(
                                     if (activeDpiStage == index + 1) Color(0xFFFF4B55) else Color(0xFF647477),
@@ -559,20 +608,12 @@ private fun X11Dashboard(
                 Text("Limite oficial do Attack Shark X11: 22.000 DPI.", color = Color(0xFFADB3BD), style = MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Text("Angle Snap")
-                    Switch(checked = angleSnap, onCheckedChange = { angleSnap = it }, enabled = !busy)
+                    Switch(checked = angleSnap, onCheckedChange = { angleSnap = it; commitDpi(angle = it) }, enabled = !busy)
                 }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Text("Ripple Control")
-                    Switch(checked = rippleControl, onCheckedChange = { rippleControl = it }, enabled = !busy)
+                    Switch(checked = rippleControl, onCheckedChange = { rippleControl = it; commitDpi(ripple = it) }, enabled = !busy)
                 }
-                Button(
-                    onClick = {
-                        val parsed = dpiValues.map { it.toIntOrNull() }
-                        if (parsed.all { it != null }) onApplyDpi(parsed.filterNotNull(), activeDpiStage, angleSnap, rippleControl)
-                    },
-                    enabled = !busy && dpiValues.all { value -> value.toIntOrNull()?.let { it in 50..22000 } == true },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Aplicar DPI e ativar estágio ${activeDpiStage}") }
                 }
 
             }
@@ -786,12 +827,11 @@ private fun X11Dashboard(
                             selected = activeDpiStage == stage,
                             onClick = {
                                 activeDpiStage = stage
-                                val parsedStages = dpiValues.map { it.toIntOrNull() }
-                                if (parsedStages.all { it != null && it in 50..22000 }) {
-                                    onApplyDpi(parsedStages.filterNotNull(), stage, angleSnap, rippleControl)
-                                }
+                                commitDpi(stage = stage)
                             },
-                            enabled = !busy && dpiValues.all { value -> value.toIntOrNull()?.let { it in 50..22000 } == true },
+                            enabled = !busy && dpiValues.all { value ->
+                                value.toIntOrNull()?.let { it in 50..22000 && if (it <= 10000) it % 50 == 0 else it % 100 == 0 } == true
+                            },
                             label = { Text("${stage}") }
                         )
                     }
@@ -804,40 +844,42 @@ private fun X11Dashboard(
                         }
                         Slider(
                             value = (value.toIntOrNull() ?: 800).coerceIn(50, 22000).toFloat(),
-                            onValueChange = {
-                                val rawDpi = it.toInt().coerceIn(50, 22000)
-                                // O protocolo do X11 aceita passos de 50 DPI até 10.000
-                                // e de 100 DPI acima disso; arredondar evita comandos inválidos.
-                                val snappedDpi = if (rawDpi <= 10000) {
-                                    ((rawDpi + 25) / 50) * 50
-                                } else {
-                                    ((rawDpi + 50) / 100) * 100
-                                }
-                                dpiValues[index] = snappedDpi.coerceIn(50, 22000).toString()
-                            },
+                            onValueChange = { dpiValues[index] = snapDpi(it.toInt()).toString() },
+                            onValueChangeFinished = { commitDpi() },
                             valueRange = 50f..22000f,
                             enabled = !busy,
                             steps = 0
                         )
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            androidx.compose.material3.IconButton(onClick = { changeDpi(index, -1) }, enabled = !busy && (value.toIntOrNull() ?: 800) > 50) {
+                                Text("−", color = Color.White, fontSize = 18.sp)
+                            }
+                            OutlinedTextField(
+                                value = value,
+                                onValueChange = { typed -> if (typed.length <= 5 && typed.all { it.isDigit() }) dpiValues[index] = typed },
+                                modifier = Modifier.weight(1f).height(56.dp),
+                                singleLine = true,
+                                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { commitDpi() }),
+                                enabled = !busy,
+                                label = { Text("DPI") }
+                            )
+                            androidx.compose.material3.IconButton(onClick = { changeDpi(index, 1) }, enabled = !busy && (value.toIntOrNull() ?: 800) < 22000) {
+                                Text("+", color = Color.White, fontSize = 18.sp)
+                            }
+                        }
                     }
                 }
                 Text("Limite oficial do Attack Shark X11: 22.000 DPI.", color = Color(0xFFADB3BD), style = MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Text("Angle Snap")
-                    Switch(checked = angleSnap, onCheckedChange = { angleSnap = it }, enabled = !busy)
+                    Switch(checked = angleSnap, onCheckedChange = { angleSnap = it; commitDpi(angle = it) }, enabled = !busy)
                 }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Text("Ripple Control")
-                    Switch(checked = rippleControl, onCheckedChange = { rippleControl = it }, enabled = !busy)
+                    Switch(checked = rippleControl, onCheckedChange = { rippleControl = it; commitDpi(ripple = it) }, enabled = !busy)
                 }
-                Button(
-                    onClick = {
-                        val parsed = dpiValues.map { it.toIntOrNull() }
-                        if (parsed.all { it != null }) onApplyDpi(parsed.filterNotNull(), activeDpiStage, angleSnap, rippleControl)
-                    },
-                    enabled = !busy && dpiValues.all { value -> value.toIntOrNull()?.let { it in 50..22000 } == true },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Aplicar DPI e ativar estágio ${activeDpiStage}") }
                 }
 
             }
