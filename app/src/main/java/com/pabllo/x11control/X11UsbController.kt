@@ -170,47 +170,48 @@ object X11UsbController {
 
     private fun applyAndVerify(manager: UsbManager, device: UsbDevice, report: ByteArray): UsbInspectionResult {
         if (device.vendorId != VID || device.productId != PID_RECEIVER)
-            return UsbInspectionResult("Gravação bloqueada.", "A confirmação por ACK está habilitada somente para o receptor 2.4 GHz 1D57:FA60.")
+            return UsbInspectionResult("Gravação bloqueada.", "A confirmação por leitura está habilitada somente para o receptor 2.4 GHz 1D57:FA60.")
         val connection = manager.openDevice(device)
             ?: return UsbInspectionResult("Não foi possível abrir o dispositivo USB.", "Confira a permissão USB.")
         val item = (0 until device.interfaceCount).map { device.getInterface(it) }
             .firstOrNull { it.id == 2 && it.interfaceClass == UsbConstants.USB_CLASS_HID }
             ?: run { connection.close(); return UsbInspectionResult("Interface HID 2 não encontrada.", describeInterfaces(device)) }
         try {
-            // Não force a reserva: force=true pode desconectar o driver HID do Android e deixar o mouse sem resposta até reconectar.\n            if (!connection.claimInterface(item, false))
-                return UsbInspectionResult("Não foi possível reservar a interface HID 2.", "Nenhuma configuração foi enviada.")
-            try {
-                val version = readFeature(connection, item, 0x0B, 0)
-                if (version == null || version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
-                    version.getOrNull(2)?.toInt()?.and(0xFF) != 0x55)
-                    return UsbInspectionResult("Identificação X11 não confirmada.", "Gravação bloqueada. $lastTransportDiagnostic")
-                val input = (0 until item.endpointCount).map { item.getEndpoint(it) }
-                    .firstOrNull { it.direction == UsbConstants.USB_DIR_IN && it.type == UsbConstants.USB_ENDPOINT_XFER_INT }
-                    ?: return UsbInspectionResult("Endpoint interrupt-IN não encontrado.", "Nenhuma configuração foi enviada.")
-                val reportId = report[0].toInt() and 0xFF
-                val ack = sendFeatureUntilAck(connection, item, input, reportId, report)
-                if (!ack.success) return UsbInspectionResult("O receptor não confirmou a alteração.", ack.details)
-                if (reportId == 0x08) {
-                    return UsbInspectionResult("Mapeamento enviado e confirmado por ACK.", "O receptor confirmou o relatório de botões. O firmware não oferece leitura de retorno para o mapa 0x08; a conferência final é funcional, pressionando os botões.")
-                }
-                val actual = readFeature(connection, item, reportId, 1)
-                    ?: return UsbInspectionResult("ACK recebido, mas a releitura falhou.", lastTransportDiagnostic)
-                val matches = when (reportId) {
-                    0x06 -> actual.getOrNull(3) == report.getOrNull(3)
-                    0x05 -> actual.copyOfRange(3, 11).contentEquals(report.copyOfRange(3, 11))
-                    0x04 -> actual.copyOfRange(3, 52).contentEquals(report.copyOfRange(3, 52))
-                    else -> false
-                }
-                val name = when (reportId) {
-                    0x04 -> "DPI, Angle Snap e Ripple Control"
-                    0x05 -> "iluminação e debounce"
-                    0x06 -> "polling rate"
-                    else -> "configuração"
-                }
-                return if (matches) UsbInspectionResult("Configuração aplicada e confirmada.", "$name: ACK recebido e leitura corresponde ao valor enviado.")
-                else UsbInspectionResult("ACK recebido, mas a leitura não corresponde.", "$name não foi confirmado por leitura.")
-            } finally { connection.releaseInterface(item) }
-        } finally { connection.close() }
+            // Feature reports usam EP0. Não reservar a interface: isso pode
+            // retirar o driver HID do Android e interromper o mouse.
+            val version = readFeature(connection, item, 0x0B, 0)
+            if (version == null || version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
+                version.getOrNull(2)?.toInt()?.and(0xFF) != 0x55)
+                return UsbInspectionResult("Identificação X11 não confirmada.", "Gravação bloqueada. $lastTransportDiagnostic")
+
+            val reportId = report[0].toInt() and 0xFF
+            if (!setFeature(connection, item, reportId, report))
+                return UsbInspectionResult("O Android não conseguiu enviar o comando.", lastTransportDiagnostic)
+
+            // Confirmação pela releitura do próprio relatório no receptor.
+            // Não depende de tomar posse do endpoint interrupt-IN do mouse.
+            Thread.sleep(500)
+            val actual = readFeature(connection, item, reportId, 1)
+                ?: return UsbInspectionResult("Comando enviado, mas a releitura falhou.", lastTransportDiagnostic)
+            val matches = when (reportId) {
+                0x06 -> actual.getOrNull(3) == report.getOrNull(3)
+                0x05 -> actual.copyOfRange(3, 11).contentEquals(report.copyOfRange(3, 11))
+                0x04 -> actual.copyOfRange(3, 52).contentEquals(report.copyOfRange(3, 52))
+                else -> false
+            }
+            val name = when (reportId) {
+                0x04 -> "DPI, Angle Snap e Ripple Control"
+                0x05 -> "iluminação e debounce"
+                0x06 -> "polling rate"
+                else -> "configuração"
+            }
+            return if (matches)
+                UsbInspectionResult("Configuração aplicada e confirmada.", "$name: a releitura do receptor corresponde ao valor enviado.")
+            else
+                UsbInspectionResult("O receptor respondeu, mas manteve valores diferentes.", "$name não foi confirmado. Valor enviado e valor lido não coincidem.")
+        } finally {
+            connection.close()
+        }
     }
 
     private data class AckResult(val success: Boolean, val details: String)
@@ -317,20 +318,21 @@ object X11UsbController {
         report: ByteArray
     ): Boolean {
         if (report.isEmpty() || (report[0].toInt() and 0xFF) != reportId) return false
-        // HIDAPI/Linux hidraw recebe o report ID no byte 0. Para relatórios
-        // numerados (ID != 0), usbhid envia o buffer completo no data stage.
-        // Portanto não remover report[0]: o tamanho transferido inclui o ID.
+        // O ID já está no wValue (0x03xx). Em controlTransfer Android,
+        // o data stage contém somente o payload; hidraw, por outro lado,
+        // recebe o ID no byte zero. Reutilizar o codec evita misturar formatos.
+        val payload = HidControlReportCodec.payloadForSet(report)
         val transferred = connection.controlTransfer(
             0x21,
             0x09,
             0x0300 or reportId,
             usbInterface.id,
-            report,
-            report.size,
+            payload,
+            payload.size,
             1200
         )
         lastSetTransfer = transferred
-        return transferred == report.size
+        return transferred == payload.size
     }
 
     private fun getFeature(
@@ -339,22 +341,20 @@ object X11UsbController {
         reportId: Int,
         totalSize: Int
     ): ByteArray? {
-        // Para report IDs numerados, a resposta USB também inclui o ID no
-        // primeiro byte (mesmo comprimento total usado pelo HIDAPI/hidraw).
-        val report = ByteArray(totalSize)
+        // O data stage USB não repete o report ID: ele já está em wValue.
+        val payload = ByteArray(totalSize - 1)
         val transferred = connection.controlTransfer(
             0xA1,
             0x01,
             0x0300 or reportId,
             usbInterface.id,
-            report,
-            report.size,
+            payload,
+            payload.size,
             1200
         )
         lastGetTransfer = transferred
-        if (transferred != report.size) return null
-        if ((report[0].toInt() and 0xFF) != reportId) return null
-        return report
+        if (transferred != payload.size) return null
+        return HidControlReportCodec.reportFromGet(reportId, payload, totalSize)
     }
 
     private fun describeHidDescriptors(
