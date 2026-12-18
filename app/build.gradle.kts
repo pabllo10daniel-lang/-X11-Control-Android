@@ -21,8 +21,8 @@ android {
         applicationId = "com.pabllo.x11control"
         minSdk = 26
         targetSdk = 35
-        versionCode = 34
-        versionName = "0.2.24" // lightweight dashboard refresh
+        versionCode = 35
+        versionName = "0.2.25" // instant DPI stage selection
     }
 
     signingConfigs {
