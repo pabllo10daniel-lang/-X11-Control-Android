@@ -322,8 +322,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyLighting(mode: Int, rgb: List<Int>, speed: Int, brightness: Int, debounce: Int) {
+        val current = deviceLightingReadback
+        if (current == null) {
+            status = "Leia as configurações do mouse antes de alterar a iluminação."
+            return
+        }
         withAuthorizedX11 { device ->
-            X11UsbController.setLighting(usbManager, device, mode, rgb[0], rgb[1], rgb[2], debounce, speed, brightness)
+            X11UsbController.setLighting(
+                usbManager, device, mode, rgb[0], rgb[1], rgb[2],
+                debounce, speed, brightness,
+                sleepMinutes = current.sleepMinutes,
+                deepSleepMinutes = current.deepSleepMinutes
+            )
         }
     }
 
@@ -660,7 +670,7 @@ private fun X11Dashboard(
                                 blue = color.blue
                                 sendLighting(r = color.red, g = color.green, b = color.blue)
                             },
-                            enabled = !busy && deviceLightingReadback != null && deviceLightingReadback != null,
+                            enabled = !busy && deviceLightingReadback != null,
                             color = color,
                             shape = androidx.compose.foundation.shape.CircleShape,
                             modifier = Modifier.weight(1f).size(30.dp)
