@@ -74,6 +74,11 @@ class MainActivity : ComponentActivity() {
     private var details by mutableStateOf("Aguardando dispositivo.")
     private var busy by mutableStateOf(false)
     private var batteryPercent by mutableIntStateOf(-1)
+    private var deviceDpiStages by mutableStateOf<List<Int>?>(null)
+    private var deviceActiveDpiStage by mutableIntStateOf(0)
+    private var deviceAngleSnap by mutableStateOf<Boolean?>(null)
+    private var deviceRippleControl by mutableStateOf<Boolean?>(null)
+    private var devicePollingRate by mutableIntStateOf(0)
     private var batteryCharging by mutableStateOf(false)
     private var batteryReading by mutableStateOf(false)
     private val permissionAction by lazy { "$packageName.USB_PERMISSION" }
@@ -143,6 +148,8 @@ class MainActivity : ComponentActivity() {
                         status = status, details = details, busy = busy,
                         batteryPercent = batteryPercent, batteryCharging = batteryCharging,
                         batteryReading = batteryReading, onReadBattery = ::readBatteryOnce,
+                        deviceDpiStages = deviceDpiStages, deviceActiveDpiStage = deviceActiveDpiStage,
+                        deviceAngleSnap = deviceAngleSnap, deviceRippleControl = deviceRippleControl, devicePollingRate = devicePollingRate,
                         onScan = ::scanForReceiver,
                         onApplyPolling = ::applyPolling, onApplyDpi = ::applyDpiStages,
                         onApplyLighting = ::applyLighting, onApplyButtonMapping = ::applyButtonMapping
@@ -218,6 +225,11 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 status = result.status
                 details = result.details
+                if (result.dpiStages != null) deviceDpiStages = result.dpiStages
+                if (result.activeDpiStage != null) deviceActiveDpiStage = result.activeDpiStage
+                if (result.angleSnap != null) deviceAngleSnap = result.angleSnap
+                if (result.rippleControl != null) deviceRippleControl = result.rippleControl
+                if (result.pollingRate != null) devicePollingRate = result.pollingRate
                 busy = false
             }
         }.apply { name = "X11-Usb-Command"; isDaemon = true; start() }
@@ -355,6 +367,11 @@ private fun X11Dashboard(
     batteryPercent: Int,
     batteryCharging: Boolean,
     batteryReading: Boolean,
+    deviceDpiStages: List<Int>?,
+    deviceActiveDpiStage: Int,
+    deviceAngleSnap: Boolean?,
+    deviceRippleControl: Boolean?,
+    devicePollingRate: Int,
     onReadBattery: () -> Unit,
     onScan: () -> Unit,
     onApplyPolling: (Int) -> Unit,
@@ -363,8 +380,8 @@ private fun X11Dashboard(
     onApplyButtonMapping: (List<String>) -> Unit
 ) {
             var diagnosticExpanded by remember { mutableStateOf(false) }
-        val dpiValues = remember { mutableStateListOf("800", "1600", "2400", "3200", "5000", "22000") }
-        var activeDpiStage by remember { mutableIntStateOf(2) }
+        val dpiValues = remember { mutableStateListOf("—", "—", "—", "—", "—", "—") }
+        var activeDpiStage by remember { mutableIntStateOf(1) }
         var angleSnap by remember { mutableStateOf(false) }
         var rippleControl by remember { mutableStateOf(false) }
         var lightingMode by remember { mutableIntStateOf(1) }
@@ -375,6 +392,16 @@ private fun X11Dashboard(
         var brightness by remember { mutableFloatStateOf(8f) }
         var debounce by remember { mutableFloatStateOf(4f) }
         val buttonActions = remember { mutableStateListOf("left", "right", "middle", "forward", "back") }
+        LaunchedEffect(deviceDpiStages, deviceActiveDpiStage, deviceAngleSnap, deviceRippleControl) {
+            if (deviceDpiStages != null) {
+                dpiValues.clear()
+                val padded = (deviceDpiStages + List((6 - deviceDpiStages.size).coerceAtLeast(0)) { 0 }).take(6)
+                dpiValues.addAll(padded.map { if (it > 0) it.toString() else "—" })
+            }
+            if (deviceActiveDpiStage in 1..6) activeDpiStage = deviceActiveDpiStage
+            deviceAngleSnap?.let { angleSnap = it }
+            deviceRippleControl?.let { rippleControl = it }
+        }
         var expandedButtonMenu by remember { mutableIntStateOf(-1) }
         val buttonNames = listOf("Clique esquerdo", "Clique direito", "Clique do meio", "Botão lateral 4 (avançar)", "Botão lateral 5 (voltar)")
         val buttonOptions = listOf(

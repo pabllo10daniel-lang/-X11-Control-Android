@@ -6,7 +6,7 @@ import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 
-data class UsbInspectionResult(val status: String, val details: String)
+data class UsbInspectionResult(val status: String, val details: String, val dpiStages: List<Int>? = null, val activeDpiStage: Int? = null, val angleSnap: Boolean? = null, val rippleControl: Boolean? = null, val pollingRate: Int? = null)
 
 // 0.1.3: probe all HID interfaces without detaching Android's mouse driver.
 object X11UsbController {
@@ -76,7 +76,7 @@ object X11UsbController {
                         appendLine()
                         append("Leitura realizada sem alterar as configurações do mouse.")
                     }
-                return UsbInspectionResult("X11 identificado e leitura de configurações concluída.", report)
+                return UsbInspectionResult("X11 identificado e leitura de configurações concluída.", report, dpiState?.stages, dpiState?.activeStage, dpiState?.angleSnap, dpiState?.rippleControl, pollingHz)
             }
 
             return UsbInspectionResult(
