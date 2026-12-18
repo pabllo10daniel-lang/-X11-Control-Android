@@ -65,8 +65,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.core.*
 import androidx.compose.ui.Alignment
 
-private val X11GraffitiFont = FontFamily.SansSerif
-private val X11TagFont = FontFamily.Cursive
+private val X11GraffitiFont = FontFamily(Font(R.font.bowlby_one_sc))
+private val X11TagFont = FontFamily(Font(R.font.permanent_marker))
 
 class MainActivity : ComponentActivity() {
     private val usbManager by lazy { getSystemService(USB_SERVICE) as UsbManager }
@@ -137,8 +137,8 @@ class MainActivity : ComponentActivity() {
                 delay(3000)
                 showSplash = false
             }
-            MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Color(0xFFE5484D), secondary = Color(0xFFFF8585), background = Color(0xFF100D10), surface = Color(0xFF1B1518), onSurface = Color(0xFFF7ECEC))) {
-                Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF100D10)) {
+            MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Color(0xFFE5484D), secondary = Color(0xFFFF8585), background = Color(0xFF2E3B3E), surface = Color(0xFF222A2D), onSurface = Color(0xFFF2F5F5))) {
+                Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF2E3B3E)) {
                     if (showSplash) X11SplashScreen() else X11Dashboard(
                         status = status, details = details, busy = busy,
                         batteryPercent = batteryPercent, batteryCharging = batteryCharging,
@@ -392,7 +392,7 @@ private fun X11Dashboard(
         )
         var expandedSection by remember { mutableStateOf("performance") }
     BoxWithConstraints(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF101216))
+        modifier = Modifier.fillMaxSize().background(Color(0xFF2E3B3E))
     ) {
         val desktopLayout = maxWidth >= 760.dp && maxHeight >= 420.dp
         if (desktopLayout) {
@@ -402,7 +402,7 @@ private fun X11Dashboard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Card(modifier = Modifier.fillMaxWidth()) {
+                            Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF222A2D)), shape = RoundedCornerShape(12.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "performance") "" else "performance" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -484,7 +484,7 @@ private fun X11Dashboard(
 
             }
         }
-                            Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
+                            Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF222A2D)), shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "buttons") "" else "buttons" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -558,7 +558,7 @@ private fun X11Dashboard(
                     }
                 }
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
+                            Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF222A2D)), shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "rgb") "" else "rgb" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -572,7 +572,7 @@ private fun X11Dashboard(
                 Box(
                     Modifier.fillMaxWidth().height(72.dp)
                         .background(
-                            Brush.linearGradient(listOf(Color(red, green, blue).copy(alpha = 0.28f), Color(0xFF202A45))),
+                            Brush.linearGradient(listOf(Color(red, green, blue).copy(alpha = 0.28f), Color(0xFF263438))),
                             RoundedCornerShape(16.dp)
                         ),
                     contentAlignment = Alignment.Center
@@ -690,7 +690,7 @@ private fun X11Dashboard(
         }
                             Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B2A38)),
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF222A2D)),
             shape = RoundedCornerShape(18.dp)
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -742,7 +742,7 @@ private fun X11Dashboard(
                         Text(if (busy) "VERIFICANDO" else if (status.contains("reconhecido", true) || status.contains("configuração", true)) "X11 CONECTADO" else "USB · AGUARDANDO", fontSize = 9.sp, letterSpacing = 0.8.sp)
                     }
                 }
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF222A2D)), shape = RoundedCornerShape(12.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "performance") "" else "performance" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -824,7 +824,7 @@ private fun X11Dashboard(
 
             }
         }
-                        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
+                        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF222A2D)), shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "buttons") "" else "buttons" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -867,7 +867,7 @@ private fun X11Dashboard(
 
             }
         }
-                        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B1518)), shape = RoundedCornerShape(20.dp)) {
+                        Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF222A2D)), shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "rgb") "" else "rgb" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -881,7 +881,7 @@ private fun X11Dashboard(
                 Box(
                     Modifier.fillMaxWidth().height(72.dp)
                         .background(
-                            Brush.linearGradient(listOf(Color(red, green, blue).copy(alpha = 0.28f), Color(0xFF202A45))),
+                            Brush.linearGradient(listOf(Color(red, green, blue).copy(alpha = 0.28f), Color(0xFF263438))),
                             RoundedCornerShape(16.dp)
                         ),
                     contentAlignment = Alignment.Center
@@ -999,7 +999,7 @@ private fun X11Dashboard(
         }
                         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF1B2A38)),
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF222A2D)),
             shape = RoundedCornerShape(18.dp)
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1093,10 +1093,25 @@ private fun X11SplashScreen() {
     val transition = rememberInfiniteTransition(label = "x11-splash")
     val pulse by transition.animateFloat(initialValue = 0.94f, targetValue = 1.04f, animationSpec = infiniteRepeatable(tween(650, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "logo-pulse")
     val flicker by transition.animateFloat(initialValue = 0.72f, targetValue = 1f, animationSpec = infiniteRepeatable(keyframes { durationMillis = 900; 1f at 0; 0.76f at 120; 1f at 220; 0.82f at 260; 1f at 380 }), label = "logo-flicker")
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF08090C), Color(0xFF191216), Color(0xFF08090C)))), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1B292C), Color(0xFF2E3B3E), Color(0xFF172326)))), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            // Scanlines e partículas determinísticas: efeito puramente visual.
+            for (i in 0..18) {
+                val y = h * (i / 18f)
+                drawLine(Color(0xFFB8D0D2).copy(alpha = 0.025f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(w, y), 1.dp.toPx())
+            }
+            for (i in 0..23) {
+                val x = w * (((i * 37) % 97) / 100f)
+                val y = h * (((i * 53) % 89) / 100f)
+                val radius = (1.2f + (i % 3) * 0.65f) * pulse
+                drawCircle(if (i % 3 == 0) Color(0xFFFF5A45) else Color(0xFFE6F4F4), radius, androidx.compose.ui.geometry.Offset(x, y), alpha = 0.22f * flicker)
+            }
+        }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("X11", color = Color(0xFFFF263B), fontSize = 100.sp, fontFamily = X11GraffitiFont, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, letterSpacing = (-7).sp, modifier = Modifier.graphicsLayer { scaleX = pulse; scaleY = pulse; alpha = flicker; rotationZ = -5f }, style = MaterialTheme.typography.displayLarge.copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0xFFFF172D), androidx.compose.ui.geometry.Offset(0f, 5f), 24f)))
-            Text("ARAÚJO", color = Color(0xFFFFFAFA), fontSize = 58.sp, fontFamily = X11TagFont, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, letterSpacing = (-2).sp, modifier = Modifier.graphicsLayer { alpha = flicker; rotationZ = -2f }, style = MaterialTheme.typography.displayMedium.copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0xFFFF2638), androidx.compose.ui.geometry.Offset(0f, 4f), 16f)))
+            Text("X11", color = Color(0xFFFF263B), fontSize = 100.sp, fontFamily = X11GraffitiFont, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, letterSpacing = (-7).sp, modifier = Modifier.graphicsLayer { scaleX = pulse; scaleY = pulse; alpha = flicker; rotationZ = -5f; translationX = if (flicker < 0.8f) 5f else 0f }, style = MaterialTheme.typography.displayLarge.copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0xFFFF172D), androidx.compose.ui.geometry.Offset(0f, 5f), 24f)))
+            Text("ARAÚJO", color = Color(0xFFFFFAFA), fontSize = 58.sp, fontFamily = X11TagFont, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, letterSpacing = (-2).sp, modifier = Modifier.graphicsLayer { alpha = flicker; rotationZ = -2f; translationX = if (flicker < 0.8f) -4f else 0f }, style = MaterialTheme.typography.displayMedium.copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0xFFFF2638), androidx.compose.ui.geometry.Offset(0f, 4f), 16f)))
             Spacer(Modifier.height(14.dp))
             Text("CONTROL CENTER", color = Color(0xFFB9AEB2), fontSize = 10.sp, letterSpacing = 4.sp)
             Spacer(Modifier.height(22.dp))
