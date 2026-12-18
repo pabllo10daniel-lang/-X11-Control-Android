@@ -21,8 +21,8 @@ android {
         applicationId = "com.pabllo.x11control"
         minSdk = 26
         targetSdk = 35
-        versionCode = 42
-        versionName = "0.2.33" // verified readback development build
+        versionCode = 43
+        versionName = "0.2.34" // editable DPI fallback when readback is unavailable
     }
 
     signingConfigs {
