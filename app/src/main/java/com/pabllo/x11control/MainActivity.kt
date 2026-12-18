@@ -449,8 +449,9 @@ private fun X11Dashboard(
             }
         }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
                 BatteryPanel(percent = batteryPercent, charging = batteryCharging, reading = batteryReading, onRead = onReadBattery, busy = busy)
+            }
                 Column(Modifier.weight(1.12f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     X11Hero()
                     Spacer(Modifier.height(8.dp))
@@ -1163,7 +1164,6 @@ private fun X11SplashScreen() {
 @androidx.compose.runtime.Composable
 private fun BatteryPanel(percent: Int, charging: Boolean, reading: Boolean, onRead: () -> Unit, busy: Boolean) {
     val valid = percent in 0..100
-    // Animate the battery fill whenever a fresh receiver reading changes.
     val animatedLevel by animateFloatAsState(
         targetValue = if (valid) percent / 100f else 0f,
         animationSpec = tween(durationMillis = 900),
@@ -1178,52 +1178,53 @@ private fun BatteryPanel(percent: Int, charging: Boolean, reading: Boolean, onRe
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF202A2D)),
-        shape = RoundedCornerShape(18.dp)
+        shape = RoundedCornerShape(14.dp)
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("BATERIA DO MOUSE", color = Color(0xFFE8F0F1), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = .8.sp, modifier = Modifier.weight(1f))
+                Text(if (valid) "$percent%" else "--%", color = Color.White, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                androidx.compose.material3.TextButton(
+                    onClick = onRead,
+                    enabled = !reading && !busy,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                ) {
+                    Text(if (reading) "LENDO…" else "ATUALIZAR", color = Color(0xFFFF777E), fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("ENERGIA DO MOUSE", color = Color(0xFFE8F0F1), fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.15.sp, modifier = Modifier.weight(1f))
-                Text("X11 POWER", color = Color(0xFF829398), fontSize = 9.sp, letterSpacing = 1.sp)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(width = 54.dp, height = 34.dp), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        drawRoundRect(Color(0xFF718187), topLeft = androidx.compose.ui.geometry.Offset(1.dp.toPx(), 3.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width * .88f, size.height - 6.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
-                        drawRoundRect(Color(0xFF718187), topLeft = androidx.compose.ui.geometry.Offset(size.width * .90f, size.height * .34f), size = androidx.compose.ui.geometry.Size(size.width * .08f, size.height * .32f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
-                        if (valid) {
-                            val bodyLeft = 4.dp.toPx()
-                            val bodyTop = 6.dp.toPx()
-                            val bodyWidth = size.width * .80f
-                            val bodyHeight = size.height - 12.dp.toPx()
-                            drawRoundRect(
-                                color = Color(0xFF354247),
-                                topLeft = androidx.compose.ui.geometry.Offset(bodyLeft, bodyTop),
-                                size = androidx.compose.ui.geometry.Size(bodyWidth, bodyHeight),
-                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx())
-                            )
-                            drawRoundRect(
-                                color = accent,
-                                topLeft = androidx.compose.ui.geometry.Offset(bodyLeft, bodyTop),
-                                size = androidx.compose.ui.geometry.Size(bodyWidth * animatedLevel, bodyHeight),
-                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx())
-                            )
-                        }
+                Canvas(Modifier.size(width = 34.dp, height = 18.dp)) {
+                    val left = 1.dp.toPx()
+                    val top = 2.dp.toPx()
+                    val bodyWidth = size.width * .82f
+                    val bodyHeight = size.height - 4.dp.toPx()
+                    drawRoundRect(Color(0xFF718187), androidx.compose.ui.geometry.Offset(left, top), androidx.compose.ui.geometry.Size(bodyWidth, bodyHeight), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+                    drawRoundRect(Color(0xFF718187), androidx.compose.ui.geometry.Offset(size.width * .86f, size.height * .34f), androidx.compose.ui.geometry.Size(size.width * .10f, size.height * .32f), androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx()))
+                    if (valid && animatedLevel > 0f) {
+                        drawRoundRect(accent, androidx.compose.ui.geometry.Offset(left + 2.dp.toPx(), top + 2.dp.toPx()), androidx.compose.ui.geometry.Size((bodyWidth - 4.dp.toPx()).coerceAtLeast(0f) * animatedLevel, (bodyHeight - 4.dp.toPx()).coerceAtLeast(0f)), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
                     }
-                    if (charging) Text("⚡", color = Color.White, fontSize = 12.sp)
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(if (valid) "$percent%" else "— —", color = Color.White, fontSize = 25.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                    Text(when { !valid -> "AGUARDANDO LEITURA"; charging -> "⚡ CARREGANDO AGORA"; percent >= 100 -> "CARGA COMPLETA"; else -> "FUNCIONANDO NA BATERIA" }, color = accent, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = .65.sp)
-                }
-                androidx.compose.material3.TextButton(onClick = onRead, enabled = !reading && !busy) {
-                    Text(if (reading) "LENDO…" else "ATUALIZAR", color = Color(0xFFFF777E), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                }
+                Text(
+                    when {
+                        !valid -> "AGUARDANDO LEITURA"
+                        charging -> "CARREGANDO"
+                        percent >= 100 -> "CARGA COMPLETA"
+                        else -> "NA BATERIA"
+                    },
+                    color = accent,
+                    fontSize = 9.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    letterSpacing = .45.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                if (charging) Text("⚡", color = Color(0xFF55D69A), fontSize = 12.sp)
             }
-            Box(Modifier.fillMaxWidth().height(5.dp).background(Color(0xFF354247), RoundedCornerShape(8.dp))) {
-                if (valid) Box(Modifier.fillMaxWidth(percent / 100f).height(5.dp).background(accent, RoundedCornerShape(8.dp)))
+            Box(Modifier.fillMaxWidth().height(3.dp).background(Color(0xFF354247), RoundedCornerShape(6.dp))) {
+                if (valid) Box(Modifier.fillMaxWidth(animatedLevel).height(3.dp).background(accent, RoundedCornerShape(6.dp)))
             }
-            Text(when { !valid -> "Conecte o receptor e toque em ATUALIZAR para solicitar uma leitura."; charging -> "O receptor informou que o mouse está recebendo carga."; percent >= 100 -> "O mouse informou que a bateria está totalmente carregada."; else -> "Última leitura recebida do receptor USB. Atualize para consultar novamente." }, color = Color(0xFF9BAAAF), fontSize = 10.sp)
         }
     }
 }
-
