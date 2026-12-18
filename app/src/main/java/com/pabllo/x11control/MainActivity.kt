@@ -127,9 +127,14 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
+            var showSplash by remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) {
+                delay(3000)
+                showSplash = false
+            }
             MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Color(0xFFE5484D), secondary = Color(0xFFFF8585), background = Color(0xFF100D10), surface = Color(0xFF1B1518), onSurface = Color(0xFFF7ECEC))) {
                 Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF100D10)) {
-                    X11Dashboard(
+                    if (showSplash) X11SplashScreen() else X11Dashboard(
                         status = status, details = details, busy = busy,
                         batteryPercent = batteryPercent, batteryCharging = batteryCharging,
                         batteryReading = batteryReading, onReadBattery = ::readBatteryOnce,
@@ -1026,7 +1031,8 @@ private fun X11Hero() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Text("X11 ARAÚJO", color = Color(0xFFF5F5F5), fontSize = 30.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, letterSpacing = 1.8.sp)
+        Text("X11", color = Color(0xFFFF3948), fontSize = 40.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Cursive, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, letterSpacing = (-1.8).sp, style = MaterialTheme.typography.displaySmall.copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0xAAFF2638), androidx.compose.ui.geometry.Offset(0f, 3f), 12f)))
+        Text("ARAÚJO", color = Color(0xFFF2F2F2), fontSize = 25.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Cursive, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, letterSpacing = 1.sp, style = MaterialTheme.typography.headlineMedium.copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0x99FF2638), androidx.compose.ui.geometry.Offset(0f, 2f), 8f)))
         Text("CONTROL CENTER", color = Color(0xFFEF454D), fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 3.5.sp)
         Text("ATTACK SHARK X11", color = Color(0xFF9AA2AE), fontSize = 11.sp, letterSpacing = 1.8.sp)
         Canvas(Modifier.size(width = 154.dp, height = 246.dp)) {
@@ -1071,6 +1077,23 @@ private fun X11Hero() {
             drawRoundRect(Color(0xFF111318), androidx.compose.ui.geometry.Offset(w * .13f, h * .48f), androidx.compose.ui.geometry.Size(w * .045f, h * .19f), androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
             drawRoundRect(Color(0xFF111318), androidx.compose.ui.geometry.Offset(w * .825f, h * .48f), androidx.compose.ui.geometry.Size(w * .045f, h * .19f), androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
             drawRoundRect(Color(0xFF8B252B).copy(alpha = .55f), androidx.compose.ui.geometry.Offset(w * .39f, h * .91f), androidx.compose.ui.geometry.Size(w * .22f, h * .012f), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun X11SplashScreen() {
+    val transition = rememberInfiniteTransition(label = "x11-splash")
+    val pulse by transition.animateFloat(initialValue = 0.94f, targetValue = 1.04f, animationSpec = infiniteRepeatable(tween(650, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse), label = "logo-pulse")
+    val flicker by transition.animateFloat(initialValue = 0.72f, targetValue = 1f, animationSpec = infiniteRepeatable(keyframes { durationMillis = 900; 1f at 0; 0.76f at 120; 1f at 220; 0.82f at 260; 1f at 380 }), label = "logo-flicker")
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF08090C), Color(0xFF191216), Color(0xFF08090C)))), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("X11", color = Color(0xFFFF3347), fontSize = 76.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Cursive, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, letterSpacing = (-3).sp, modifier = Modifier.graphicsLayer { scaleX = pulse; scaleY = pulse; alpha = flicker })
+            Text("ARAÚJO", color = Color(0xFFF4F1F2), fontSize = 42.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Cursive, fontWeight = androidx.compose.ui.text.font.FontWeight.Black, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, letterSpacing = 1.5.sp, modifier = Modifier.graphicsLayer { alpha = flicker })
+            Spacer(Modifier.height(14.dp))
+            Text("CONTROL CENTER", color = Color(0xFFB9AEB2), fontSize = 10.sp, letterSpacing = 4.sp)
+            Spacer(Modifier.height(22.dp))
+            Box(Modifier.width(112.dp).height(2.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFFF3347), Color.Transparent))))
         }
     }
 }
