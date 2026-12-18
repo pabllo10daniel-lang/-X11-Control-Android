@@ -21,8 +21,8 @@ android {
         applicationId = "com.pabllo.x11control"
         minSdk = 26
         targetSdk = 35
-        versionCode = 45
-        versionName = "0.2.36" // visual selected-state for DPI and polling controls
+        versionCode = 46
+        versionName = "0.2.37" // visual selected-state for DPI and polling controls
     }
 
     signingConfigs {
