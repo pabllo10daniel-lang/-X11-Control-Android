@@ -448,10 +448,9 @@ private fun X11Dashboard(
 
             }
         }
-                }
                 Spacer(Modifier.height(8.dp))
                 BatteryPanel(percent = batteryPercent, charging = batteryCharging, reading = batteryReading, onRead = onReadBattery, busy = busy)
-            }
+                }
                 Column(Modifier.weight(1.12f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     X11Hero()
                     Spacer(Modifier.height(8.dp))
@@ -745,7 +744,6 @@ private fun X11Dashboard(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 X11Hero()
-                BatteryPanel(percent = batteryPercent, charging = batteryCharging, reading = batteryReading, onRead = onReadBattery, busy = busy)
                         androidx.compose.material3.Surface(
                     onClick = onScan,
                     enabled = !busy,
@@ -887,6 +885,8 @@ private fun X11Dashboard(
 
             }
         }
+                Spacer(Modifier.height(4.dp))
+                BatteryPanel(percent = batteryPercent, charging = batteryCharging, reading = batteryReading, onRead = onReadBattery, busy = busy)
                         Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF222A2D)), shape = RoundedCornerShape(20.dp)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "rgb") "" else "rgb" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
