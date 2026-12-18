@@ -317,22 +317,20 @@ object X11UsbController {
         report: ByteArray
     ): Boolean {
         if (report.isEmpty() || (report[0].toInt() and 0xFF) != reportId) return false
-        // No HIDAPI/Linux hidraw, o report ID faz parte do buffer lógico.
-        // No Android controlTransfer, o Report ID já
-        // está no campo wValue (0x0300 | reportId). Diferente do hidraw,
-        // não repetir o ID no primeiro byte do data stage.
-        val payload = HidControlReportCodec.payloadForSet(report)
+        // HIDAPI/Linux hidraw recebe o report ID no byte 0. Para relatórios
+        // numerados (ID != 0), usbhid envia o buffer completo no data stage.
+        // Portanto não remover report[0]: o tamanho transferido inclui o ID.
         val transferred = connection.controlTransfer(
             0x21,
             0x09,
             0x0300 or reportId,
             usbInterface.id,
-            payload,
-            payload.size,
+            report,
+            report.size,
             1200
         )
         lastSetTransfer = transferred
-        return transferred == payload.size
+        return transferred == report.size
     }
 
     private fun getFeature(
@@ -341,22 +339,22 @@ object X11UsbController {
         reportId: Int,
         totalSize: Int
     ): ByteArray? {
-        // O Android retorna somente o payload no data stage; o Report ID
-        // está no wValue e é recolocado no buffer lógico abaixo. Recolocar o
-        // Report ID no buffer lógico mantém os offsets definidos pelo protocolo.
-        val payload = ByteArray(totalSize - 1)
+        // Para report IDs numerados, a resposta USB também inclui o ID no
+        // primeiro byte (mesmo comprimento total usado pelo HIDAPI/hidraw).
+        val report = ByteArray(totalSize)
         val transferred = connection.controlTransfer(
             0xA1,
             0x01,
             0x0300 or reportId,
             usbInterface.id,
-            payload,
-            payload.size,
+            report,
+            report.size,
             1200
         )
         lastGetTransfer = transferred
-        if (transferred != payload.size) return null
-        return HidControlReportCodec.reportFromGet(reportId, payload, totalSize)
+        if (transferred != report.size) return null
+        if ((report[0].toInt() and 0xFF) != reportId) return null
+        return report
     }
 
     private fun describeHidDescriptors(

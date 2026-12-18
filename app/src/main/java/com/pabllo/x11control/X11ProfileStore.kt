@@ -13,7 +13,7 @@ data class X11Profile(
 ) {
     fun validate(): Boolean = name.isNotBlank() && dpiStages.size == 6 &&
         dpiStages.all { it in 50..22000 && it % 50 == 0 } &&
-        activeDpiStage in 0..5 && pollingRateHz in setOf(125, 250, 500, 1000) &&
+        activeDpiStage in 1..6 && pollingRateHz in setOf(125, 250, 500, 1000) &&
         lightingMode in 0..6 && red in 0..255 && green in 0..255 && blue in 0..255 &&
         speed in 0..10 && brightness in 0..10 && debounce in 0..20 && buttonActions.size == 5
 }
