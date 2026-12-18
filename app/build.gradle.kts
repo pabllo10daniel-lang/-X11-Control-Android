@@ -21,8 +21,8 @@ android {
         applicationId = "com.pabllo.x11control"
         minSdk = 26
         targetSdk = 35
-        versionCode = 41
-        versionName = "0.2.31" // battery status panel and charging state
+        versionCode = 43
+        versionName = "0.2.33" // Restore stable full HID report framing
     }
 
     signingConfigs {

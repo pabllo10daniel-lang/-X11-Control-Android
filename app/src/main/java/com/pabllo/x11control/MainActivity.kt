@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.material3.Surface
@@ -369,6 +370,7 @@ private fun X11Dashboard(
             var diagnosticExpanded by remember { mutableStateOf(false) }
         val dpiValues = remember { mutableStateListOf("800", "1600", "2400", "3200", "5000", "22000") }
         var activeDpiStage by remember { mutableIntStateOf(2) }
+        var pollingRateHz by remember { mutableIntStateOf(1000) }
         var angleSnap by remember { mutableStateOf(false) }
         var rippleControl by remember { mutableStateOf(false) }
         var lightingMode by remember { mutableIntStateOf(1) }
@@ -402,6 +404,24 @@ private fun X11Dashboard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    X11ProfilesPanel(
+                        currentProfile = X11Profile(
+                            name = "temporary", dpiStages = dpiValues.mapNotNull { it.toIntOrNull() },
+                            activeDpiStage = activeDpiStage, angleSnap = angleSnap, rippleControl = rippleControl,
+                            pollingRateHz = pollingRateHz, lightingMode = lightingMode,
+                            red = (red * 255).toInt(), green = (green * 255).toInt(), blue = (blue * 255).toInt(),
+                            speed = speed.toInt(), brightness = brightness.toInt(), debounce = debounce.toInt(),
+                            buttonActions = buttonActions.toList()
+                        ),
+                        onLoad = { profile ->
+                            profile.dpiStages.forEachIndexed { index, value -> dpiValues[index] = value.toString() }
+                            activeDpiStage = profile.activeDpiStage; angleSnap = profile.angleSnap; rippleControl = profile.rippleControl
+                            pollingRateHz = profile.pollingRateHz; lightingMode = profile.lightingMode
+                            red = profile.red / 255f; green = profile.green / 255f; blue = profile.blue / 255f
+                            speed = profile.speed.toFloat(); brightness = profile.brightness.toFloat(); debounce = profile.debounce.toFloat()
+                            profile.buttonActions.forEachIndexed { index, action -> buttonActions[index] = action }
+                        }
+                    )
                             Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth().clickable { expandedSection = if (expandedSection == "performance") "" else "performance" }.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -414,10 +434,10 @@ private fun X11Dashboard(
                 if (expandedSection == "performance") {
 
                 Text("Polling rate (configuração do mouse)")
-                Button(onClick = { onApplyPolling(125) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 125 Hz") }
-                Button(onClick = { onApplyPolling(250) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 250 Hz") }
-                Button(onClick = { onApplyPolling(500) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 500 Hz") }
-                Button(onClick = { onApplyPolling(1000) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 1000 Hz") }
+                Button(onClick = { pollingRateHz = 125; onApplyPolling(125) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 125 Hz") }
+                Button(onClick = { pollingRateHz = 250; onApplyPolling(250) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 250 Hz") }
+                Button(onClick = { pollingRateHz = 500; onApplyPolling(500) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 500 Hz") }
+                Button(onClick = { pollingRateHz = 1000; onApplyPolling(1000) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 1000 Hz") }
                 Text("A confirmação aparece no resultado: ACK recebido + leitura do relatório 0x06 igual ao valor enviado.", style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
                 Text("Seis estágios de DPI · máximo 22.000", style = MaterialTheme.typography.titleSmall)
@@ -532,6 +552,24 @@ private fun X11Dashboard(
                     X11Hero()
                     Spacer(Modifier.height(8.dp))
                     BatteryPanel(percent = batteryPercent, charging = batteryCharging, reading = batteryReading, onRead = onReadBattery, busy = busy)
+                X11ProfilesPanel(
+                    currentProfile = X11Profile(
+                        name = "temporary", dpiStages = dpiValues.mapNotNull { it.toIntOrNull() },
+                        activeDpiStage = activeDpiStage, angleSnap = angleSnap, rippleControl = rippleControl,
+                        pollingRateHz = pollingRateHz, lightingMode = lightingMode,
+                        red = (red * 255).toInt(), green = (green * 255).toInt(), blue = (blue * 255).toInt(),
+                        speed = speed.toInt(), brightness = brightness.toInt(), debounce = debounce.toInt(),
+                        buttonActions = buttonActions.toList()
+                    ),
+                    onLoad = { profile ->
+                        profile.dpiStages.forEachIndexed { index, value -> dpiValues[index] = value.toString() }
+                        activeDpiStage = profile.activeDpiStage; angleSnap = profile.angleSnap; rippleControl = profile.rippleControl
+                        pollingRateHz = profile.pollingRateHz; lightingMode = profile.lightingMode
+                        red = profile.red / 255f; green = profile.green / 255f; blue = profile.blue / 255f
+                        speed = profile.speed.toFloat(); brightness = profile.brightness.toFloat(); debounce = profile.debounce.toFloat()
+                        profile.buttonActions.forEachIndexed { index, action -> buttonActions[index] = action }
+                    }
+                )
                     androidx.compose.material3.Surface(
                         onClick = onScan,
                         enabled = !busy,
@@ -726,6 +764,24 @@ private fun X11Dashboard(
             ) {
                 X11Hero()
                 BatteryPanel(percent = batteryPercent, charging = batteryCharging, reading = batteryReading, onRead = onReadBattery, busy = busy)
+                X11ProfilesPanel(
+                    currentProfile = X11Profile(
+                        name = "temporary", dpiStages = dpiValues.mapNotNull { it.toIntOrNull() },
+                        activeDpiStage = activeDpiStage, angleSnap = angleSnap, rippleControl = rippleControl,
+                        pollingRateHz = pollingRateHz, lightingMode = lightingMode,
+                        red = (red * 255).toInt(), green = (green * 255).toInt(), blue = (blue * 255).toInt(),
+                        speed = speed.toInt(), brightness = brightness.toInt(), debounce = debounce.toInt(),
+                        buttonActions = buttonActions.toList()
+                    ),
+                    onLoad = { profile ->
+                        profile.dpiStages.forEachIndexed { index, value -> dpiValues[index] = value.toString() }
+                        activeDpiStage = profile.activeDpiStage; angleSnap = profile.angleSnap; rippleControl = profile.rippleControl
+                        pollingRateHz = profile.pollingRateHz; lightingMode = profile.lightingMode
+                        red = profile.red / 255f; green = profile.green / 255f; blue = profile.blue / 255f
+                        speed = profile.speed.toFloat(); brightness = profile.brightness.toFloat(); debounce = profile.debounce.toFloat()
+                        profile.buttonActions.forEachIndexed { index, action -> buttonActions[index] = action }
+                    }
+                )
                         androidx.compose.material3.Surface(
                     onClick = onScan,
                     enabled = !busy,
@@ -754,10 +810,10 @@ private fun X11Dashboard(
                 if (expandedSection == "performance") {
 
                 Text("Polling rate (configuração do mouse)")
-                Button(onClick = { onApplyPolling(125) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 125 Hz") }
-                Button(onClick = { onApplyPolling(250) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 250 Hz") }
-                Button(onClick = { onApplyPolling(500) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 500 Hz") }
-                Button(onClick = { onApplyPolling(1000) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 1000 Hz") }
+                Button(onClick = { pollingRateHz = 125; onApplyPolling(125) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 125 Hz") }
+                Button(onClick = { pollingRateHz = 250; onApplyPolling(250) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 250 Hz") }
+                Button(onClick = { pollingRateHz = 500; onApplyPolling(500) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 500 Hz") }
+                Button(onClick = { pollingRateHz = 1000; onApplyPolling(1000) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Aplicar 1000 Hz") }
                 Text("A confirmação aparece no resultado: ACK recebido + leitura do relatório 0x06 igual ao valor enviado.", style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
                 Text("Seis estágios de DPI · máximo 22.000", style = MaterialTheme.typography.titleSmall)
@@ -1132,3 +1188,46 @@ private fun BatteryPanel(percent: Int, charging: Boolean, reading: Boolean, onRe
     }
 }
 
+
+@androidx.compose.runtime.Composable
+private fun X11ProfilesPanel(currentProfile: X11Profile, onLoad: (X11Profile) -> Unit) {
+    val context = LocalContext.current
+    val store = remember(context) { X11ProfileStore(context) }
+    var profileName by remember { mutableStateOf("") }
+    var savedNames by remember { mutableStateOf(store.names()) }
+    var selectedName by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("Perfis ficam salvos somente neste aparelho.") }
+    Card(modifier = Modifier.fillMaxWidth(), colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFF191D24)), shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("PERFIS LOCAIS", color = Color.White, style = MaterialTheme.typography.titleMedium)
+            Text("Salve os valores atualmente exibidos na tela. Carregar um perfil restaura os controles; não envia comandos ao mouse automaticamente.", color = Color(0xFF9CA3AF), style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(value = profileName, onValueChange = { profileName = it.take(28) }, label = { Text("Nome do perfil") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Button(onClick = {
+                val namedProfile = currentProfile.copy(name = profileName.trim())
+                if (store.save(namedProfile)) {
+                    savedNames = store.names(); selectedName = namedProfile.name
+                    message = "Perfil '${namedProfile.name}' salvo neste aparelho."; profileName = ""
+                } else message = "Não foi possível salvar. Confira os seis DPI e os valores."
+            }, enabled = profileName.isNotBlank() && currentProfile.dpiStages.size == 6, modifier = Modifier.fillMaxWidth()) { Text("Salvar perfil atual") }
+            if (savedNames.isNotEmpty()) {
+                Text("Perfis salvos", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                savedNames.forEach { name ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = selectedName == name, onClick = { selectedName = name }, label = { Text(name) }, modifier = Modifier.weight(1f))
+                        androidx.compose.material3.TextButton(onClick = {
+                            val profile = store.load(name)
+                            if (profile != null) { onLoad(profile); selectedName = name; message = "Perfil '$name' carregado na tela. Revise e aplique as seções ao mouse." }
+                            else message = "Esse perfil não pôde ser lido."
+                        }) { Text("Carregar") }
+                        androidx.compose.material3.TextButton(onClick = {
+                            store.delete(name); savedNames = store.names()
+                            if (selectedName == name) selectedName = ""
+                            message = "Perfil '$name' excluído."
+                        }) { Text("Excluir", color = Color(0xFFFF737A)) }
+                    }
+                }
+            } else Text("Nenhum perfil salvo ainda.", color = Color(0xFF9CA3AF), style = MaterialTheme.typography.bodySmall)
+            Text(message, color = Color(0xFFB8C0CC), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}

@@ -36,69 +36,76 @@ object X11UsbController {
                 )
             }
 
-            val attempts = mutableListOf<String>()
-            for (usbInterface in candidates) {
-                // Feature reports usam endpoint de controle 0 (EP0). Não reservar
-                // a interface HID: o Android pode estar usando-a para o cursor.
-                // Control transfers em EP0 não exigem claimInterface().
-                // Identificação passiva pela resposta do relatório 0x0B.
-                val version = readFeature(connection, usbInterface, 0x0B, 0)
-                if (version == null ||
-                    version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
-                    version.getOrNull(2)?.toInt()?.and(0xFF) != 0x55) {
-                    attempts += "Interface ${usbInterface.id}: relatório 0x0B não validou. $lastTransportDiagnostic"
-                    continue
-                }
+            val usbInterface = candidates.firstOrNull { it.id == 2 }
+                ?: return UsbInspectionResult("Interface HID de configurações não encontrada.", describeInterfaces(device))
 
-                    val polling = readFeature(connection, usbInterface, 0x06, 1)
-                    val lighting = readFeature(connection, usbInterface, 0x05, 1)
-                    val dpi = readFeature(connection, usbInterface, 0x04, 1)
-
-                    val pollingHz = when (polling?.getOrNull(3)?.toInt()?.and(0xFF)) {
-                        0x08 -> "125 Hz"
-                        0x04 -> "250 Hz"
-                        0x02 -> "500 Hz"
-                        0x01 -> "1000 Hz"
-                        else -> "não lido"
-                    }
-                    val dpiStages = dpi?.getOrNull(5)?.toInt()?.and(0xFF)
-                    val activeStage = dpi?.getOrNull(24)?.toInt()?.and(0xFF)
-                    val lightMode = lighting?.getOrNull(3)?.toInt()?.and(0xF0)?.ushr(4)
-                    val modeName = when (lightMode) {
-                        0 -> "Desligado"
-                        1 -> "Fixo"
-                        2 -> "Respiração"
-                        3 -> "Neon"
-                        4 -> "Ciclo de cores"
-                        5 -> "DPI fixo"
-                        6 -> "DPI respirando"
-                        else -> "não lido"
-                    }
-
-                    val report = buildString {
-                        appendLine("Modelo confirmado: Attack Shark X11 (ID 0x55)")
-                        appendLine("Interface HID usada: ${usbInterface.id}")
-                        appendLine("Polling rate atual: $pollingHz")
-                        appendLine("Estágios DPI habilitados (máscara): ${dpiStages?.let { "0x%02X".format(it) } ?: "não lido"}")
-                        appendLine("Estágio DPI ativo: ${activeStage ?: "não lido"}")
-                        appendLine("Iluminação: $modeName")
-                        appendLine()
-                        append("Leitura feita sem enviar comandos de alteração.")
-                    }
-                return UsbInspectionResult("X11 identificado e leitura de configurações concluída.", report)
+            // O modelo vem do relatório INPUT 0x03 (03 <model> ...), não do
+            // relatório de versão 0x0B. A leitura é passiva.
+            val modelId = readModelId(connection, usbInterface)
+                ?: return UsbInspectionResult(
+                    "Receptor encontrado, mas ainda não chegou um evento para identificar o modelo.",
+                    describeInterfaces(device) + "\n\nAcorde o mouse e tente novamente."
+                )
+            if (modelId != 0x55) {
+                return UsbInspectionResult(
+                    "O receptor respondeu, mas não é o Attack Shark X11 esperado.",
+                    "Model ID recebido: 0x%02X. Nenhuma configuração foi enviada.".format(modelId)
+                )
             }
 
-            return UsbInspectionResult(
-                "O USB foi reconhecido, mas o protocolo do X11 não respondeu na interface testada.",
-                describeInterfaces(device) + "\n\n" +
-                    describeHidDescriptors(connection, device) + "\n\n" +
-                    attempts.joinToString("\n")
-            )
+            val version = readFeature(connection, usbInterface, 0x0B, 0)
+                ?: return UsbInspectionResult(
+                    "X11 identificado, mas a leitura da versão falhou.",
+                    "Model ID 0x55 confirmado pelo evento de entrada. $lastTransportDiagnostic"
+                )
+            if (version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08) {
+                return UsbInspectionResult(
+                    "X11 identificado, mas o relatório de versão é inválido.",
+                    "Resposta: " + version.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
+                )
+            }
+
+            val polling = readFeature(connection, usbInterface, 0x06, 1)
+            val lighting = readFeature(connection, usbInterface, 0x05, 1)
+            val dpi = readFeature(connection, usbInterface, 0x04, 1)
+
+            val pollingHz = when (polling?.getOrNull(3)?.toInt()?.and(0xFF)) {
+                0x08 -> "125 Hz"
+                0x04 -> "250 Hz"
+                0x02 -> "500 Hz"
+                0x01 -> "1000 Hz"
+                else -> "não lido"
+            }
+            val dpiStages = dpi?.getOrNull(5)?.toInt()?.and(0xFF)
+            val activeStage = dpi?.getOrNull(24)?.toInt()?.and(0xFF)
+            val lightMode = lighting?.getOrNull(3)?.toInt()?.and(0xF0)?.ushr(4)
+            val modeName = when (lightMode) {
+                0 -> "Desligado"
+                1 -> "Fixo"
+                2 -> "Respiração"
+                3 -> "Neon"
+                4 -> "Ciclo de cores"
+                5 -> "DPI fixo"
+                6 -> "DPI respirando"
+                else -> "não lido"
+            }
+
+            val report = buildString {
+                appendLine("Modelo confirmado: Attack Shark X11 (ID 0x55)")
+                appendLine("Firmware reportado: ${version[2].toInt() and 0xFF}.${(version[3].toInt() and 0xFF).toString().padStart(2, '0')}")
+                appendLine("Interface HID usada: ${usbInterface.id}")
+                appendLine("Polling rate atual: $pollingHz")
+                appendLine("Estágios DPI habilitados (máscara): ${dpiStages?.let { "0x%02X".format(it) } ?: "não lido"}")
+                appendLine("Estágio DPI ativo: ${activeStage ?: "não lido"}")
+                appendLine("Iluminação: $modeName")
+                appendLine()
+                append("Leitura feita sem enviar comandos de alteração.")
+            }
+            return UsbInspectionResult("X11 identificado; leitura inicial concluída.", report)
         } finally {
             connection.close()
         }
     }
-
 
     fun setPollingRate(manager: UsbManager, device: UsbDevice, hz: Int): UsbInspectionResult {
         val report = try {
@@ -163,47 +170,48 @@ object X11UsbController {
 
     private fun applyAndVerify(manager: UsbManager, device: UsbDevice, report: ByteArray): UsbInspectionResult {
         if (device.vendorId != VID || device.productId != PID_RECEIVER)
-            return UsbInspectionResult("Gravação bloqueada.", "A confirmação por ACK está habilitada somente para o receptor 2.4 GHz 1D57:FA60.")
+            return UsbInspectionResult("Gravação bloqueada.", "A confirmação por leitura está habilitada somente para o receptor 2.4 GHz 1D57:FA60.")
         val connection = manager.openDevice(device)
             ?: return UsbInspectionResult("Não foi possível abrir o dispositivo USB.", "Confira a permissão USB.")
         val item = (0 until device.interfaceCount).map { device.getInterface(it) }
             .firstOrNull { it.id == 2 && it.interfaceClass == UsbConstants.USB_CLASS_HID }
             ?: run { connection.close(); return UsbInspectionResult("Interface HID 2 não encontrada.", describeInterfaces(device)) }
         try {
-            if (!connection.claimInterface(item, true))
-                return UsbInspectionResult("Não foi possível reservar a interface HID 2.", "Nenhuma configuração foi enviada.")
-            try {
-                val version = readFeature(connection, item, 0x0B, 0)
-                if (version == null || version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
-                    version.getOrNull(2)?.toInt()?.and(0xFF) != 0x55)
-                    return UsbInspectionResult("Identificação X11 não confirmada.", "Gravação bloqueada. $lastTransportDiagnostic")
-                val input = (0 until item.endpointCount).map { item.getEndpoint(it) }
-                    .firstOrNull { it.direction == UsbConstants.USB_DIR_IN && it.type == UsbConstants.USB_ENDPOINT_XFER_INT }
-                    ?: return UsbInspectionResult("Endpoint interrupt-IN não encontrado.", "Nenhuma configuração foi enviada.")
-                val reportId = report[0].toInt() and 0xFF
-                val ack = sendFeatureUntilAck(connection, item, input, reportId, report)
-                if (!ack.success) return UsbInspectionResult("O receptor não confirmou a alteração.", ack.details)
-                if (reportId == 0x08) {
-                    return UsbInspectionResult("Mapeamento enviado e confirmado por ACK.", "O receptor confirmou o relatório de botões. O firmware não oferece leitura de retorno para o mapa 0x08; a conferência final é funcional, pressionando os botões.")
-                }
-                val actual = readFeature(connection, item, reportId, 1)
-                    ?: return UsbInspectionResult("ACK recebido, mas a releitura falhou.", lastTransportDiagnostic)
-                val matches = when (reportId) {
-                    0x06 -> actual.getOrNull(3) == report.getOrNull(3)
-                    0x05 -> actual.copyOfRange(3, 11).contentEquals(report.copyOfRange(3, 11))
-                    0x04 -> actual.copyOfRange(3, 52).contentEquals(report.copyOfRange(3, 52))
-                    else -> false
-                }
-                val name = when (reportId) {
-                    0x04 -> "DPI, Angle Snap e Ripple Control"
-                    0x05 -> "iluminação e debounce"
-                    0x06 -> "polling rate"
-                    else -> "configuração"
-                }
-                return if (matches) UsbInspectionResult("Configuração aplicada e confirmada.", "$name: ACK recebido e leitura corresponde ao valor enviado.")
-                else UsbInspectionResult("ACK recebido, mas a leitura não corresponde.", "$name não foi confirmado por leitura.")
-            } finally { connection.releaseInterface(item) }
-        } finally { connection.close() }
+            // Feature reports usam EP0. Não reservar a interface: isso pode
+            // retirar o driver HID do Android e interromper o mouse.
+            val version = readFeature(connection, item, 0x0B, 0)
+            if (version == null || version.getOrNull(1)?.toInt()?.and(0xFF) != 0x08 ||
+                version.getOrNull(2)?.toInt()?.and(0xFF) != 0x55)
+                return UsbInspectionResult("Identificação X11 não confirmada.", "Gravação bloqueada. $lastTransportDiagnostic")
+
+            val reportId = report[0].toInt() and 0xFF
+            if (!setFeature(connection, item, reportId, report))
+                return UsbInspectionResult("O Android não conseguiu enviar o comando.", lastTransportDiagnostic)
+
+            // Confirmação pela releitura do próprio relatório no receptor.
+            // Não depende de tomar posse do endpoint interrupt-IN do mouse.
+            Thread.sleep(500)
+            val actual = readFeature(connection, item, reportId, 1)
+                ?: return UsbInspectionResult("Comando enviado, mas a releitura falhou.", lastTransportDiagnostic)
+            val matches = when (reportId) {
+                0x06 -> actual.getOrNull(3) == report.getOrNull(3)
+                0x05 -> actual.copyOfRange(3, 11).contentEquals(report.copyOfRange(3, 11))
+                0x04 -> actual.copyOfRange(3, 52).contentEquals(report.copyOfRange(3, 52))
+                else -> false
+            }
+            val name = when (reportId) {
+                0x04 -> "DPI, Angle Snap e Ripple Control"
+                0x05 -> "iluminação e debounce"
+                0x06 -> "polling rate"
+                else -> "configuração"
+            }
+            return if (matches)
+                UsbInspectionResult("Configuração aplicada e confirmada.", "$name: a releitura do receptor corresponde ao valor enviado.")
+            else
+                UsbInspectionResult("O receptor respondeu, mas manteve valores diferentes.", "$name não foi confirmado. Valor enviado e valor lido não coincidem.")
+        } finally {
+            connection.close()
+        }
     }
 
     private data class AckResult(val success: Boolean, val details: String)
@@ -221,7 +229,7 @@ object X11UsbController {
         var lastRead = "nenhuma resposta de confirmação recebida"
         repeat(10) { attempt ->
             if (!setFeature(connection, usbInterface, reportId, report)) {
-                lastRead = "SET_FEATURE retornou $lastSetTransfer bytes; esperado ${report.size}."
+                lastRead = "SET_FEATURE retornou $lastSetTransfer bytes; esperado ${report.size} bytes conforme o transporte HID ativo."
                 Thread.sleep(500)
                 return@repeat
             }
@@ -239,6 +247,27 @@ object X11UsbController {
             } else lastRead = "Nenhum pacote IN recebido em 500 ms."
         }
         return AckResult(false, "10 tentativas concluídas. $lastRead")
+    }
+
+    private fun readModelId(connection: UsbDeviceConnection, usbInterface: UsbInterface): Int? {
+        val input = (0 until usbInterface.endpointCount).map { usbInterface.getEndpoint(it) }
+            .firstOrNull { it.direction == UsbConstants.USB_DIR_IN && it.type == UsbConstants.USB_ENDPOINT_XFER_INT }
+            ?: return null
+        // Leitura de eventos sem desanexar à força o driver HID do sistema.\n        if (!connection.claimInterface(usbInterface, false)) return null
+        try {
+            val packet = ByteArray(maxOf(input.maxPacketSize, 8))
+            repeat(5) {
+                val count = connection.bulkTransfer(input, packet, packet.size, 1000)
+                if (count >= 2) {
+                    val report = packet.copyOf(count)
+                    val model = X11Protocol.parseModelEvent(report)
+                    if (model != null) return model
+                }
+            }
+        } finally {
+            connection.releaseInterface(usbInterface)
+        }
+        return null
     }
 
     private fun readFeature(
@@ -289,9 +318,8 @@ object X11UsbController {
         report: ByteArray
     ): Boolean {
         if (report.isEmpty() || (report[0].toInt() and 0xFF) != reportId) return false
-        // HIDAPI/Linux hidraw recebe o report ID no byte 0. Para relatórios
-        // numerados (ID != 0), usbhid envia o buffer completo no data stage.
-        // Portanto não remover report[0]: o tamanho transferido inclui o ID.
+        // Manter o enquadramento que funcionava na versão estável:
+        // o relatório HID completo, incluindo o Report ID, vai no data stage.
         val transferred = connection.controlTransfer(
             0x21,
             0x09,
@@ -311,8 +339,7 @@ object X11UsbController {
         reportId: Int,
         totalSize: Int
     ): ByteArray? {
-        // Para report IDs numerados, a resposta USB também inclui o ID no
-        // primeiro byte (mesmo comprimento total usado pelo HIDAPI/hidraw).
+        // O enquadramento completo também é mantido na leitura, como na versão estável.
         val report = ByteArray(totalSize)
         val transferred = connection.controlTransfer(
             0xA1,
