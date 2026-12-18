@@ -764,6 +764,24 @@ private fun X11Dashboard(
             ) {
                 X11Hero()
                 BatteryPanel(percent = batteryPercent, charging = batteryCharging, reading = batteryReading, onRead = onReadBattery, busy = busy)
+                X11ProfilesPanel(
+                    currentProfile = X11Profile(
+                        name = "temporary", dpiStages = dpiValues.mapNotNull { it.toIntOrNull() },
+                        activeDpiStage = activeDpiStage, angleSnap = angleSnap, rippleControl = rippleControl,
+                        pollingRateHz = pollingRateHz, lightingMode = lightingMode,
+                        red = (red * 255).toInt(), green = (green * 255).toInt(), blue = (blue * 255).toInt(),
+                        speed = speed.toInt(), brightness = brightness.toInt(), debounce = debounce.toInt(),
+                        buttonActions = buttonActions.toList()
+                    ),
+                    onLoad = { profile ->
+                        profile.dpiStages.forEachIndexed { index, value -> dpiValues[index] = value.toString() }
+                        activeDpiStage = profile.activeDpiStage; angleSnap = profile.angleSnap; rippleControl = profile.rippleControl
+                        pollingRateHz = profile.pollingRateHz; lightingMode = profile.lightingMode
+                        red = profile.red / 255f; green = profile.green / 255f; blue = profile.blue / 255f
+                        speed = profile.speed.toFloat(); brightness = profile.brightness.toFloat(); debounce = profile.debounce.toFloat()
+                        profile.buttonActions.forEachIndexed { index, action -> buttonActions[index] = action }
+                    }
+                )
                         androidx.compose.material3.Surface(
                     onClick = onScan,
                     enabled = !busy,
