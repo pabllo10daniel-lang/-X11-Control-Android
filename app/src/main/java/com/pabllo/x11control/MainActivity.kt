@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
     private var deviceAngleSnap by mutableStateOf<Boolean?>(null)
     private var deviceRippleControl by mutableStateOf<Boolean?>(null)
     private var devicePollingRate by mutableIntStateOf(0)
+    private var deviceLightingReadback by mutableStateOf<X11Protocol.LightingReadback?>(null)
     private var batteryCharging by mutableStateOf(false)
     private var batteryReading by mutableStateOf(false)
     private val permissionAction by lazy { "$packageName.USB_PERMISSION" }
@@ -150,6 +151,7 @@ class MainActivity : ComponentActivity() {
                         batteryReading = batteryReading, onReadBattery = ::readBatteryOnce,
                         deviceDpiStages = deviceDpiStages, deviceActiveDpiStage = deviceActiveDpiStage,
                         deviceAngleSnap = deviceAngleSnap, deviceRippleControl = deviceRippleControl, devicePollingRate = devicePollingRate,
+                        deviceLightingReadback = deviceLightingReadback,
                         onScan = ::scanForReceiver,
                         onApplyPolling = ::applyPolling, onApplyDpi = ::applyDpiStages,
                         onApplyLighting = ::applyLighting, onApplyButtonMapping = ::applyButtonMapping
@@ -230,6 +232,7 @@ class MainActivity : ComponentActivity() {
                 if (result.angleSnap != null) deviceAngleSnap = result.angleSnap
                 if (result.rippleControl != null) deviceRippleControl = result.rippleControl
                 if (result.pollingRate != null) devicePollingRate = result.pollingRate
+                if (result.lighting != null) deviceLightingReadback = result.lighting
                 busy = false
             }
         }.apply { name = "X11-Usb-Command"; isDaemon = true; start() }
@@ -406,6 +409,17 @@ private fun X11Dashboard(
             if (deviceActiveDpiStage in 1..6) activeDpiStage = deviceActiveDpiStage
             deviceAngleSnap?.let { angleSnap = it }
             deviceRippleControl?.let { rippleControl = it }
+        }
+        LaunchedEffect(deviceLightingReadback) {
+            deviceLightingReadback?.let { state ->
+                lightingMode = state.mode
+                red = state.red / 255f
+                green = state.green / 255f
+                blue = state.blue / 255f
+                speed = state.speed.toFloat()
+                brightness = state.brightness.toFloat()
+                debounce = state.debounce.toFloat()
+            }
         }
         var expandedButtonMenu by remember { mutableIntStateOf(-1) }
         val buttonNames = listOf("Clique esquerdo", "Clique direito", "Clique do meio", "Botão lateral 4 (avançar)", "Botão lateral 5 (voltar)")
@@ -627,7 +641,7 @@ private fun X11Dashboard(
                     )
                 }
 
-                Text("Cores rápidas", style = MaterialTheme.typography.titleSmall)
+                Text(if (deviceLightingReadback == null) "Aguardando leitura real da iluminação..." else "Cores rápidas", style = MaterialTheme.typography.titleSmall)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
