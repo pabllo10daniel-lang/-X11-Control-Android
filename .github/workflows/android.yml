@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [ "main", "ui/fixed-dashboard-redesign", "development/stable-0.2.31-clean" ]
+    branches: [ "main", "ui/fixed-dashboard-redesign", "development/stable-0.2.31-clean", "feature/license-gate-0.2.37" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
