@@ -82,6 +82,9 @@ class MainActivity : ComponentActivity() {
     private var deviceLightingReadback by mutableStateOf<X11Protocol.LightingReadback?>(null)
     private var batteryCharging by mutableStateOf(false)
     private var batteryReading by mutableStateOf(false)
+    private var licenseAccepted by mutableStateOf(false)
+    private var licenseChecking by mutableStateOf(true)
+    private var licenseMessage by mutableStateOf("Verificando licença...")
     private val permissionAction by lazy { "$packageName.USB_PERMISSION" }
     private val usbConnectionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -140,13 +143,20 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             var showSplash by remember { mutableStateOf(true) }
-            LaunchedEffect(Unit) {
-                delay(3000)
-                showSplash = false
-            }
             MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Color(0xFFE5484D), secondary = Color(0xFFFF8585), background = Color(0xFF100D10), surface = Color(0xFF1B1518), onSurface = Color(0xFFF7ECEC))) {
                 Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF100D10)) {
-                    if (showSplash) X11SplashScreen() else X11Dashboard(
+                    if (!licenseAccepted) {
+                        LicenseGate(
+                            checking = licenseChecking,
+                            message = licenseMessage,
+                            onActivate = ::activateLicense
+                        )
+                    } else {
+                        LaunchedEffect(Unit) {
+                            delay(1800)
+                            showSplash = false
+                        }
+                        if (showSplash) X11SplashScreen() else X11Dashboard(
                         status = status, details = details, busy = busy,
                         batteryPercent = batteryPercent, batteryCharging = batteryCharging,
                         batteryReading = batteryReading, onReadBattery = ::readBatteryOnce,
@@ -160,9 +170,61 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        scanForReceiver()
+        validateSavedLicense()
     }
 
+    private fun validateSavedLicense() {
+        val savedHash = getSharedPreferences("x11_license", MODE_PRIVATE).getString("key_hash", null)
+        if (savedHash.isNullOrBlank()) {
+            licenseChecking = false
+            licenseMessage = "Digite sua chave de licença para liberar o X11 Araújo."
+            return
+        }
+        licenseChecking = true
+        licenseMessage = "Validando sua licença..."
+        Thread {
+            val result = X11LicenseClient.request(this, "validate", savedHash)
+            runOnUiThread {
+                licenseChecking = false
+                if (result.ok) {
+                    openLicensedApp()
+                } else {
+                    licenseMessage = result.message
+                }
+            }
+        }.apply { name = "X11-License-Check"; isDaemon = true; start() }
+    }
+
+    private fun activateLicense(rawKey: String) {
+        if (licenseChecking) return
+        val keyHash = X11LicenseClient.hashLicense(rawKey)
+        if (keyHash == null) {
+            licenseMessage = "Digite uma chave válida."
+            return
+        }
+        licenseChecking = true
+        licenseMessage = "Ativando licença neste dispositivo..."
+        Thread {
+            val result = X11LicenseClient.request(this, "activate", keyHash)
+            runOnUiThread {
+                licenseChecking = false
+                if (result.ok) {
+                    getSharedPreferences("x11_license", MODE_PRIVATE).edit()
+                        .putString("key_hash", keyHash).apply()
+                    openLicensedApp()
+                } else {
+                    licenseMessage = result.message
+                }
+            }
+        }.apply { name = "X11-License-Activate"; isDaemon = true; start() }
+    }
+
+    private fun openLicensedApp() {
+        licenseAccepted = true
+        licenseChecking = false
+        licenseMessage = "Licença validada."
+        scanForReceiver()
+    }
 
     private fun scanForReceiver() {
         val devices = usbManager.deviceList.values.toList()
