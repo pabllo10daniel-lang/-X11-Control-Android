@@ -92,8 +92,13 @@ internal object X11LicenseClient {
             }.toString()
             connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                return LicenseReply(
+                    false,
+                    "O servidor de licenças está indisponível no momento. Tente novamente em instantes."
+                )
+            }
+            val body = connection.inputStream.bufferedReader().use { it.readText() }
             val json = JSONObject(body.ifBlank { "{}" })
             if (json.optBoolean("ok", false)) {
                 LicenseReply(true, "Licença validada com sucesso.")
