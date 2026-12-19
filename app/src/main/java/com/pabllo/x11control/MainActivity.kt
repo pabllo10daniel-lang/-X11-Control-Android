@@ -167,6 +167,7 @@ class MainActivity : ComponentActivity() {
                         onApplyPolling = ::applyPolling, onApplyDpi = ::applyDpiStages,
                         onApplyLighting = ::applyLighting, onApplyButtonMapping = ::applyButtonMapping
                     )
+                    }
                 }
             }
         }
