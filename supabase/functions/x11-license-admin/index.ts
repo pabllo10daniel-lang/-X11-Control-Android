@@ -46,6 +46,10 @@ Deno.serve(async (req: Request) => {
     let args: Record<string, unknown>;
 
     switch (action) {
+      case "list":
+        rpc = "x11_admin_list_licenses";
+        args = {};
+        break;
       case "create":
         rpc = "x11_admin_create_license";
         args = {
