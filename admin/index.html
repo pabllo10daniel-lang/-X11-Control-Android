@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>X11 Araújo · Administração</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--line:#26364b;--muted:#9aabc0;--text:#edf4fb;--accent:#68b5ff;--red:#ff7777;--green:#6ed6a0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{width:min(1050px,100%);margin:auto;padding:28px 18px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}
+h1{font-size:clamp(23px,4vw,32px);margin:0}h2{font-size:18px;margin:0 0 14px}.muted{color:var(--muted)}.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin:16px 0}
+input,button,textarea{font:inherit;border-radius:10px;padding:11px 13px}input,textarea{width:100%;background:#0b1524;border:1px solid var(--line);color:var(--text);margin:5px 0 13px}
+button{border:1px solid var(--line);background:#1b2b40;color:var(--text);cursor:pointer}button.primary{background:#1769ad;border-color:#287fc5}button.danger{color:#ffb1b1;border-color:#75414a}button:disabled{opacity:.5;cursor:wait}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.row button{flex:0 0 auto}
+.hidden{display:none!important}.status{padding:10px 12px;border-radius:10px;background:#17263a;color:var(--muted);margin:12px 0}
+table{width:100%;border-collapse:collapse;min-width:720px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle}th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.table-wrap{overflow:auto}.pill{display:inline-block;border-radius:30px;padding:3px 9px;font-size:12px;background:#25364b}.pill.active{color:var(--green)}.pill.revoked{color:var(--red)}
+.actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{font-size:12px;padding:7px 9px}
+.key{font:600 18px ui-monospace,monospace;letter-spacing:.04em;overflow-wrap:anywhere;padding:14px;background:#091321;border:1px dashed #46617e;border-radius:10px}
+small{color:var(--muted)}label{display:block;color:#c4d1df;font-size:13px}
+@media(max-width:600px){main{padding:18px 12px 40px}.card{padding:15px}.top{align-items:flex-start}.top button{font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+ <header class="top"><div><div class="muted">X11 ARAÚJO</div><h1>Administração de licenças</h1></div><button id="logout" class="hidden">Sair</button></header>
+ <section id="login" class="card">
+  <h2>Acesso administrativo</h2>
+  <p class="muted">Entre com a conta autorizada no Supabase.</p>
+  <form id="loginForm"><label>E-mail</label><input id="email" type="email" autocomplete="username" required><label>Senha</label><input id="password" type="password" autocomplete="current-password" required><button class="primary" type="submit">Entrar</button></form>
+ </section>
+ <section id="app" class="hidden">
+  <div id="notice" class="status" role="status">Conectado.</div>
+  <section class="card">
+   <h2>Gerar nova licença</h2>
+   <form id="createForm"><div class="row"><div><label>Identificação</label><input id="label" maxlength="120" placeholder="Ex.: Cliente / aparelho"></div><div><label>Observações</label><input id="notes" maxlength="1000" placeholder="Opcional"></div></div><button class="primary" type="submit">Criar licença</button></form>
+   <div id="created" class="hidden"><p><strong>Copie agora. A chave não será exibida novamente.</strong></p><div class="key" id="newKey"></div><div class="row" style="margin-top:10px"><button id="copyKey">Copiar chave</button><button id="hideKey">Fechar</button></div></div>
+  </section>
+  <section class="card">
+   <div class="row"><div><h2>Licenças cadastradas</h2><small>Até 200 registros mais recentes. Nenhuma chave ou hash completo é exibido.</small></div><button id="refresh">Atualizar</button></div>
+   <div class="table-wrap"><table><thead><tr><th>Identificação</th><th>Status</th><th>Ativação</th><th>Criada em</th><th>Ações</th></tr></thead><tbody id="licenses"></tbody></table></div>
+  </section>
+ </section>
+</main>
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.50.0";
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./config.js";
+const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const $=id=>document.getElementById(id);
+const login=$("login"), app=$("app"), logout=$("logout");
+function message(text){$("notice").textContent=text}
+function date(v){return v?new Date(v).toLocaleString("pt-BR"):"—"}
+async function api(action, extra={}) {
+ const {data:{session}}=await supabase.auth.getSession();
+ if(!session) throw new Error("Sua sessão expirou. Entre novamente.");
+ const response=await fetch(SUPABASE_URL+"/functions/v1/x11-license-admin",{
+  method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,"Authorization":"Bearer "+session.access_token},
+  body:JSON.stringify({action,...extra})
+ });
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok||result.ok===false) throw new Error(result.code||"Não foi possível concluir a operação.");
+ return result;
+}
+function showSession(session){const on=!!session;login.classList.toggle("hidden",on);app.classList.toggle("hidden",!on);logout.classList.toggle("hidden",!on);if(on)load()}
+async function load(){
+ $("licenses").replaceChildren();
+ try{
+  const result=await api("list");
+  for(const item of (Array.isArray(result)?result:[])){
+   const tr=document.createElement("tr");
+   const cells=[item.label||"Sem identificação",item.status,item.activated?"Vinculada":"Livre",date(item.created_at)];
+   for(let i=0;i<cells.length;i++){const td=document.createElement("td");td.textContent=cells[i];if(i===1){const pill=document.createElement("span");pill.className="pill "+(item.status==="active"?"active":"revoked");pill.textContent=cells[i];td.replaceChildren(pill)}tr.append(td)}
+   const td=document.createElement("td"),actions=document.createElement("div");actions.className="actions";
+   const add=(label,action,extra,cls="")=>{const b=document.createElement("button");b.textContent=label;b.className=cls;b.onclick=async()=>{if(!confirm("Confirma esta ação para "+(item.label||item.id)+"?"))return;try{await api(action,extra);message("Operação concluída.");await load()}catch(e){message("Erro: "+e.message)}};actions.append(b)};
+   if(item.status==="active")add("Revogar","revoke",{license_id:item.id},"danger");else add("Reativar","reactivate",{license_id:item.id});
+   if(item.activated)add("Liberar aparelho","reset_activation",{license_id:item.id});
+   td.append(actions);tr.append(td);$("licenses").append(tr);
+  }
+  message("Lista atualizada.");
+ }catch(e){message("Erro ao carregar: "+e.message)}
+}
+$("loginForm").onsubmit=async e=>{e.preventDefault();const {error}=await supabase.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error){message(error.message);return}showSession((await supabase.auth.getSession()).data.session)};
+$("logout").onclick=async()=>{await supabase.auth.signOut();showSession(null)};
+$("refresh").onclick=load;
+$("createForm").onsubmit=async e=>{e.preventDefault();try{const result=await api("create",{label:$("label").value,notes:$("notes").value});$("newKey").textContent=result.license_key;$("created").classList.remove("hidden");$("label").value="";$("notes").value="";message("Licença criada. Guarde a chave agora.");await load()}catch(err){message("Erro: "+err.message)}};
+$("copyKey").onclick=async()=>{await navigator.clipboard.writeText($("newKey").textContent);message("Chave copiada.")};
+$("hideKey").onclick=()=>$("created").classList.add("hidden");
+supabase.auth.onAuthStateChange((_event,session)=>showSession(session));
+showSession((await supabase.auth.getSession()).data.session);
+</script>
+</body></html>
