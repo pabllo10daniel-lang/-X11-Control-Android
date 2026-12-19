@@ -60,6 +60,47 @@ select private.admin_reset_x11_activation('UUID-DA-LICENCA');
 
 Todas as ações administrativas geram eventos de auditoria em `private.license_events`.
 
+
+## API administrativa protegida (preparação do painel)
+
+Também existe a Edge Function `x11-license-admin`. Ela exige JWT válido (`verify_jwt=true`) e confere no servidor se o usuário possui `app_metadata.x11_admin = true`. O navegador não recebe a chave `service_role`.
+
+### Autorizar o administrador
+
+A conta precisa existir no Supabase Auth. Depois de confirmar o e-mail correto do administrador, um proprietário do projeto pode conceder o papel no SQL Editor:
+
+```sql
+update auth.users
+set raw_app_meta_data = jsonb_set(
+  coalesce(raw_app_meta_data, '{}'::jsonb),
+  '{x11_admin}',
+  'true'::jsonb,
+  true
+)
+where email = 'EMAIL_CONFIRMADO_DO_ADMIN';
+```
+
+Confira que somente a conta pretendida foi alterada:
+
+```sql
+select id, email, raw_app_meta_data->>'x11_admin' as x11_admin
+from auth.users
+where email = 'EMAIL_CONFIRMADO_DO_ADMIN';
+```
+
+Não execute a atualização com um e-mail não confirmado. Para retirar o acesso, defina `x11_admin` como `false` em `raw_app_meta_data`.
+
+### Ações já disponíveis na API
+
+Enviar POST para `/functions/v1/x11-license-admin` com `Authorization: Bearer <access_token>` e JSON:
+
+- Criar: `{"action":"create","label":"Cliente","notes":"Observação"}`
+- Revogar: `{"action":"revoke","license_id":"UUID"}`
+- Reativar: `{"action":"reactivate","license_id":"UUID"}`
+- Liberar aparelho: `{"action":"reset_activation","license_id":"UUID"}`
+
+A criação retorna a chave em texto puro uma única vez. A consulta/listagem visual ainda não está implementada; até o painel ficar pronto, use as consultas SQL acima.
+
 ## Escopo desta etapa
 
 Esta etapa adiciona funções administrativas seguras no banco. Ainda não existe painel visual de administração, nem uma tela de recuperação dentro do aplicativo. A validação normal de licenças e o código de comunicação do mouse não foram alterados.
