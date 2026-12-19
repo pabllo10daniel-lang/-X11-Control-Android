@@ -65,8 +65,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.core.*
 import androidx.compose.ui.Alignment
 
-private val X11GraffitiFont = FontFamily.SansSerif
-private val X11TagFont = FontFamily.Cursive
+private val X11GraffitiFont = FontFamily(Font(R.font.bowlby_one_sc))
+private val X11TagFont = FontFamily(Font(R.font.permanent_marker))
 
 class MainActivity : ComponentActivity() {
     private val usbManager by lazy { getSystemService(USB_SERVICE) as UsbManager }
@@ -1137,8 +1137,17 @@ private fun X11Dashboard(
 
 @androidx.compose.runtime.Composable
 private fun X11Hero() {
+    val heroProgress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        heroProgress.animateTo(1f, animationSpec = tween(950, easing = FastOutSlowInEasing))
+    }
     Column(
-        Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        Modifier.fillMaxWidth().padding(vertical = 2.dp).graphicsLayer {
+            alpha = heroProgress.value
+            translationY = (1f - heroProgress.value) * 70f
+            scaleX = 0.82f + 0.18f * heroProgress.value
+            scaleY = 0.82f + 0.18f * heroProgress.value
+        },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
