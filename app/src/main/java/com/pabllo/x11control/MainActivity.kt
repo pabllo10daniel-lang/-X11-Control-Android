@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
     private var batteryCharging by mutableStateOf(false)
     private var batteryReading by mutableStateOf(false)
     private var licenseAccepted by mutableStateOf(false)
+    private var licenseReady by mutableStateOf(false)
     private var licenseChecking by mutableStateOf(true)
     private var licenseMessage by mutableStateOf("Verificando licença...")
     private val permissionAction by lazy { "$packageName.USB_PERMISSION" }
@@ -145,7 +146,9 @@ class MainActivity : ComponentActivity() {
             var showSplash by remember { mutableStateOf(true) }
             MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Color(0xFFE5484D), secondary = Color(0xFFFF8585), background = Color(0xFF100D10), surface = Color(0xFF1B1518), onSurface = Color(0xFFF7ECEC))) {
                 Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF100D10)) {
-                    if (!licenseAccepted) {
+                    if (!licenseReady) {
+                        X11SplashScreen()
+                    } else if (!licenseAccepted) {
                         LicenseGate(
                             checking = licenseChecking,
                             message = licenseMessage,
@@ -178,6 +181,7 @@ class MainActivity : ComponentActivity() {
         val savedHash = getSharedPreferences("x11_license", MODE_PRIVATE).getString("key_hash", null)
         if (savedHash.isNullOrBlank()) {
             licenseChecking = false
+            licenseReady = true
             licenseMessage = "Digite sua chave de licença para liberar o X11 Araújo."
             return
         }
@@ -187,6 +191,7 @@ class MainActivity : ComponentActivity() {
             val result = X11LicenseClient.request(this, "validate", savedHash)
             runOnUiThread {
                 licenseChecking = false
+                licenseReady = true
                 if (result.ok) {
                     openLicensedApp()
                 } else {
