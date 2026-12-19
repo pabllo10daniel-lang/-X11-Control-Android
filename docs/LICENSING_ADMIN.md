@@ -94,12 +94,13 @@ Não execute a atualização com um e-mail não confirmado. Para retirar o acess
 
 Enviar POST para `/functions/v1/x11-license-admin` com `Authorization: Bearer <access_token>` e JSON:
 
+- Listar até 200 licenças (sem chave nem hash completo do aparelho): `{"action":"list"}`
 - Criar: `{"action":"create","label":"Cliente","notes":"Observação"}`
 - Revogar: `{"action":"revoke","license_id":"UUID"}`
 - Reativar: `{"action":"reactivate","license_id":"UUID"}`
 - Liberar aparelho: `{"action":"reset_activation","license_id":"UUID"}`
 
-A criação retorna a chave em texto puro uma única vez. A consulta/listagem visual ainda não está implementada; até o painel ficar pronto, use as consultas SQL acima.
+A criação retorna a chave em texto puro uma única vez. A API já oferece listagem segura para alimentar o painel; a interface visual ainda não está implementada. Até o painel ficar pronto, use as consultas SQL acima.
 
 ## Escopo desta etapa
 
