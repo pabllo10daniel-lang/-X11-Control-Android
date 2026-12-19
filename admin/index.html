@@ -28,8 +28,8 @@ small{color:var(--muted)}label{display:block;color:#c4d1df;font-size:13px}
  <section id="login" class="card">
   <h2>Acesso administrativo</h2>
   <p class="muted">Entre com a conta autorizada no Supabase.</p>
-  <div id="loginNotice" class="status" role="alert" aria-live="polite">Informe seu e-mail e senha.</div>
-  <form id="loginForm"><label>E-mail</label><input id="email" type="email" autocomplete="username" required><label>Senha</label><input id="password" type="password" autocomplete="current-password" required><button class="primary" type="submit">Entrar</button></form>
+  <div id="loginNotice" class="status" role="alert" aria-live="polite">Entre usando sua conta GitHub autorizada.</div>
+  <button id="githubLogin" class="primary" type="button">Entrar com GitHub</button>
  </section>
  <section id="app" class="hidden">
   <div id="notice" class="status" role="status">Conectado.</div>
@@ -81,7 +81,7 @@ async function load(){
   message("Lista atualizada.");
  }catch(e){message("Erro ao carregar: "+e.message)}
 }
-$("loginForm").onsubmit=async e=>{e.preventDefault();const button=$("loginForm").querySelector("button[type=submit]");const notice=$("loginNotice");button.disabled=true;button.textContent="Entrando...";notice.textContent="Verificando acesso...";try{const {error}=await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error){notice.textContent="Não foi possível entrar: "+error.message;return}notice.textContent="Acesso autorizado.";showSession((await supabase.auth.getSession()).data.session)}catch(err){notice.textContent="Falha de conexão: "+(err?.message||"tente novamente")}finally{button.disabled=false;button.textContent="Entrar"}};
+$("githubLogin").onclick=async()=>{const button=$("githubLogin");const notice=$("loginNotice");button.disabled=true;button.textContent="Abrindo GitHub...";notice.textContent="Redirecionando para autenticação segura do GitHub...";try{const {error}=await supabase.auth.signInWithOAuth({provider:"github",options:{redirectTo:window.location.origin+window.location.pathname}});if(error){notice.textContent="Não foi possível iniciar o GitHub: "+error.message;button.disabled=false;button.textContent="Entrar com GitHub"}}catch(err){notice.textContent="Falha ao conectar com GitHub: "+(err?.message||"tente novamente");button.disabled=false;button.textContent="Entrar com GitHub"}};
 $("logout").onclick=async()=>{await supabase.auth.signOut();showSession(null)};
 $("refresh").onclick=load;
 $("createForm").onsubmit=async e=>{e.preventDefault();try{const result=await api("create",{label:$("label").value,notes:$("notes").value});$("newKey").textContent=result.license_key;$("created").classList.remove("hidden");$("label").value="";$("notes").value="";message("Licença criada. Guarde a chave agora.");await load()}catch(err){message("Erro: "+err.message)}};
