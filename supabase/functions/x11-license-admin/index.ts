@@ -47,7 +47,7 @@ Deno.serve(async (req: Request) => {
 
     switch (action) {
       case "create":
-        rpc = "admin_create_x11_license";
+        rpc = "x11_admin_create_license";
         args = {
           p_label: typeof body.label === "string" ? body.label.slice(0, 120) : null,
           p_notes: typeof body.notes === "string" ? body.notes.slice(0, 1000) : null,
@@ -59,16 +59,16 @@ Deno.serve(async (req: Request) => {
         if (!licenseId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(licenseId)) {
           return json({ ok: false, code: "invalid_license_id" }, 400);
         }
-        rpc = action === "revoke" ? "admin_revoke_x11_license"
-          : action === "reactivate" ? "admin_reactivate_x11_license"
-          : "admin_reset_x11_activation";
+        rpc = action === "revoke" ? "x11_admin_revoke_license"
+          : action === "reactivate" ? "x11_admin_reactivate_license"
+          : "x11_admin_reset_activation";
         args = { p_license_id: licenseId };
         break;
       default:
         return json({ ok: false, code: "invalid_action" }, 400);
     }
 
-    const { data, error } = await admin.schema("private").rpc(rpc, args);
+    const { data, error } = await admin.rpc(rpc, args);
     if (error) {
       console.error("x11_admin_rpc_failed", { code: error.code, action, actor: user.id });
       return json({ ok: false, code: "admin_operation_failed" }, 503);
