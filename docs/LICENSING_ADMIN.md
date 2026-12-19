@@ -102,6 +102,18 @@ Enviar POST para `/functions/v1/x11-license-admin` com `Authorization: Bearer <a
 
 A criação retorna a chave em texto puro uma única vez. A API já oferece listagem segura para alimentar o painel; a interface visual ainda não está implementada. Até o painel ficar pronto, use as consultas SQL acima.
 
-## Escopo desta etapa
+
+## Painel web
+
+A interface inicial está em `admin/index.html`. Ela permite entrar, listar licenças, criar, revogar, reativar e liberar o vínculo de aparelho. A chave recém-criada aparece uma única vez, com botão para copiar.
+
+Para preparar a publicação:
+1. Copie `admin/config.example.js` para `admin/config.js`.
+2. Preencha `SUPABASE_PUBLISHABLE_KEY` com a chave **publishable** do projeto (ou a chave anon legada, se ainda estiver em uso).
+3. Publique a pasta `admin` em um host de páginas estáticas com HTTPS.
+4. No Supabase Auth, habilite o método de login por e-mail/senha e autorize a conta administrativa conforme a seção acima.
+
+Nunca use uma chave `service_role` ou `sb_secret` no arquivo `config.js`. O arquivo real `config.js` não deve ser commitado no GitHub. A interface ainda precisa ser publicada em um endereço HTTPS e vinculada à conta administrativa antes do uso real.
+\n## Escopo desta etapa
 
 Esta etapa adiciona funções administrativas seguras no banco. Ainda não existe painel visual de administração, nem uma tela de recuperação dentro do aplicativo. A validação normal de licenças e o código de comunicação do mouse não foram alterados.
