@@ -18,7 +18,7 @@ No SQL Editor do Supabase:
 select private.admin_create_x11_license('Cliente ou finalidade', 'Observações opcionais');
 ```
 
-Copie o campo `license_key) retornado e entregue ao usuário. O banco armazena apenas o hash SHA-256.
+Copie o campo `license_key` retornado e entregue ao usuário. O banco armazena apenas o hash SHA-256.
 
 ## Consultar licenças
 
