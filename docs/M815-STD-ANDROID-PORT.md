@@ -92,3 +92,43 @@ If possible, collect a read-only HID report descriptor and safe GET_REPORT respo
 ## Current status
 
 Research and port plan only. No M815-STD protocol has yet been confirmed, and no write commands have been sent to the device.
+
+
+## New hardware evidence (2026-12-27)
+
+### Wired M815-STD capture supplied by the owner
+
+The passive Android USB report for the friend's mouse connected by USB-C showed:
+
+- VID:PID: `3554:F55E`
+- Manufacturer string: `Compx`
+- Product string: `3-Mode Mouse`
+- Three HID interfaces:
+  - Interface 0: HID boot keyboard protocol, one 8-byte interrupt-IN endpoint.
+  - Interface 1: HID, one 17-byte interrupt-IN endpoint.
+  - Interface 2: HID mouse protocol, one 7-byte interrupt-IN endpoint.
+- No interrupt-OUT endpoint was exposed in the descriptor report.
+
+This is a real observation from the M815-STD test device, but does not identify the configuration protocol by itself. HID feature/control transfers may exist even when no interrupt-OUT endpoint is listed.
+
+### Candidate 2.4 GHz receiver ID — not yet confirmed on M815-STD
+
+Independent public Linux USB enumeration logs identify `3554:F55D` as a Compx 2.4 GHz wireless receiver, while `3554:F55E` is listed as a Compx 3-mode wired mouse:
+- https://paste.cachyos.org/p/c8c1279
+- https://githubhelp.com/Qehbr/m913-ctl/issues/4
+
+A separate public WebHID project documents the same pair for Redragon G49 / M916 Pro 1K hardware using PAW3311 / PAW3395 families:
+- https://github.com/dongkid/g49-web-control
+
+This makes `3554:F55D` a strong candidate to look for in the M815-STD receiver mode, but it is **not confirmed for M815-STD**. Similar sensor or vendor IDs do not prove identical board identity or configuration protocol. Do not enable writes based on this candidate alone.
+
+### 2.4 GHz capture behavior
+
+The owner reports that the pointer worked through the 2.4 GHz receiver, but the first diagnostic report showed zero devices in Android `UsbManager.deviceList`. The exact cause is unresolved. Do not assume that the receiver is absent or that the app has a generic enumeration bug without additional evidence.
+
+The passive diagnostic now also enumerates Android `InputDevice` entries (ID, name, descriptor, VID/PID, sources, external flag, keyboard type) separately from `UsbManager`. This will distinguish:
+- USB device visible to both APIs;
+- system input device visible while absent from `UsbManager`;
+- neither API exposing the mouse.
+
+This additional enumeration does not open or claim USB interfaces and does not send commands. It is intended to preserve normal pointer behavior in DeX.
