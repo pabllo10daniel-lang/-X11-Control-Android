@@ -157,6 +157,5 @@ connectButton.addEventListener("click", async () => {
   } finally { connectButton.disabled=false; }
 });
 
-// Builders puros foram adicionados e validados localmente; ainda não abrimos o HID nem enviamos SET_FEATURE/OUTPUT.
-// A próxima etapa depende de validar suporte por plataforma, descritores,
-// semântica dos relatórios e confirmação ACK do protocolo X11.
+// Transporte WebHID experimental: abre o receptor e realiza somente leitura após evento passivo 03 55.
+// Nenhum relatório de configuração é enviado nesta versão; gravação permanece bloqueada até testes físicos.
