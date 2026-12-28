@@ -97,6 +97,42 @@
     return report;
   }
 
+
+  function buildButtonMapReport(visibleActions) {
+    const actionCodes = {
+      off:[0x01,0,0], left:[0x02,0,0], right:[0x03,0,0], middle:[0x04,0,0],
+      back:[0x05,0,0], forward:[0x06,0,0], double_click:[0x07,0,0], fire:[0x08,0,0],
+      scroll_up:[0x09,0,0], scroll_down:[0x0A,0,0], dpi_cycle:[0x0D,0,0],
+      dpi_up:[0x0E,0,0], dpi_down:[0x0F,0,0], media_player:[0x15,0,0],
+      play_pause:[0x18,0,0], mute:[0x1A,0,0], volume_up:[0x1B,0,0],
+      volume_down:[0x1C,0,0], browser_forward:[0x20,0,0], browser_back:[0x21,0,0],
+      browser_home:[0x25,0,0]
+    };
+    if (!Array.isArray(visibleActions) || visibleActions.length !== 5 ||
+        visibleActions.some(action => !Object.hasOwn(actionCodes, action)) ||
+        !visibleActions.includes("left")) throw new RangeError("Configure cinco ações válidas e mantenha pelo menos um clique esquerdo.");
+    const entries = Array.from({length:18}, () => [0x01,0,0]);
+    [0,1,2].forEach(i => entries[i] = actionCodes[visibleActions[i]]);
+    entries[5] = [0x0D,0,0];
+    entries[6] = actionCodes[visibleActions[3]];
+    entries[7] = actionCodes[visibleActions[4]];
+    entries[16] = [0x09,0,0];
+    entries[17] = [0x0A,0,0];
+    const report = new Uint8Array(59);
+    report.set([0x08,0x3B,0x01]);
+    entries.forEach((entry,index) => report.set(entry,3+index*3));
+    const [hi,lo] = checksum(report,3,56);
+    report[57]=hi; report[58]=lo;
+    return report;
+  }
+
+  function validateButtonMapReport(report) {
+    if (!(report instanceof Uint8Array) || report.length !== 59 ||
+        report[0] !== 0x08 || report[1] !== 0x3B || report[2] !== 0x01) return false;
+    const [hi,lo]=checksum(report,3,56);
+    return report[57]===hi && report[58]===lo;
+  }
+
   function readRequest(reportId, totalLength, flag=1) {
     if (![0x04,0x05,0x06,0x0B].includes(reportId)) throw new RangeError("Relatório de leitura não permitido.");
     const expected = ({0x04:56,0x05:15,0x06:9,0x0B:8})[reportId];
@@ -171,5 +207,5 @@
     return {stages,activeStage,angleSnap:(report[3]&1)!==0,rippleControl:(report[4]&1)!==0};
   }
 
-  window.X11Protocol = Object.freeze({checksum,dpiToStep,encodeStep,buildDpiReport,buildPollingReport,buildLightingReport,readRequest,validateReport,decodePollingReport,decodeLightingReport,decodeDpiReport});
+  window.X11Protocol = Object.freeze({checksum,dpiToStep,encodeStep,buildDpiReport,buildPollingReport,buildLightingReport,buildButtonMapReport,validateButtonMapReport,readRequest,validateReport,decodePollingReport,decodeLightingReport,decodeDpiReport});
 })();
