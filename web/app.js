@@ -28,10 +28,12 @@ function runProtocolSelfTests() {
   const dpi = p.buildDpiReport([800,1600,2400,3200,5000,22000],2,false,true,stageColors);
   const polling = p.buildPollingReport(1000);
   const light = p.buildLightingReport();
+  const buttons = p.buildButtonMapReport(["left","right","middle","back","forward"]);
   const checks = [
     p.validateReport(dpi,0x04,56),
     p.validateReport(polling,0x06,9),
     p.validateReport(light,0x05,15),
+    p.validateButtonMapReport(buttons),
     JSON.stringify(p.decodeDpiReport(dpi)?.stages) === JSON.stringify([800,1600,2400,3200,5000,22000]),
     p.decodePollingReport(polling) === 1000,
     p.decodeLightingReport(light)?.mode === 0,
@@ -83,10 +85,20 @@ function showPreviewOnly(setting) {
     const color = document.querySelector("#lightColor").value;
     const rgb = [1,3,5].map(i => parseInt(color.slice(i, i+2), 16));
     const debounce = Number(document.querySelector("#debounce").value);
-    const lightingReport = window.X11Protocol.buildLightingReport({red:rgb[0],green:rgb[1],blue:rgb[2],debounce});
+    const lightingReport = window.X11Protocol.buildLightingReport({
+      mode:Number(document.querySelector("#lightMode").value),
+      speed:Number(document.querySelector("#lightSpeed").value),
+      brightness:Number(document.querySelector("#lightBrightness").value),
+      red:rgb[0],green:rgb[1],blue:rgb[2],debounce,
+      sleepMinutes:Number(document.querySelector("#sleepMinutes").value),
+      deepSleepMinutes:Number(document.querySelector("#deepSleepMinutes").value)
+    });
+    const buttonActions = [...document.querySelectorAll(".button-action")].map(select => select.value);
+    const buttonReport = window.X11Protocol.buildButtonMapReport(buttonActions);
     const valid = window.X11Protocol.validateReport(dpiReport,0x04,56) &&
       window.X11Protocol.validateReport(pollingReport,0x06,9) &&
-      window.X11Protocol.validateReport(lightingReport,0x05,15);
+      window.X11Protocol.validateReport(lightingReport,0x05,15) &&
+      window.X11Protocol.validateButtonMapReport(buttonReport);
     connection.textContent = valid
       ? `${setting}: relatório de prévia montado e checksum validado. Nenhum dado foi enviado ao mouse.`
       : "Falha na validação local do relatório. Nenhum dado foi enviado.";
@@ -104,6 +116,8 @@ document.querySelector("#polling").addEventListener("click", (event) => {
 });
 
 document.querySelector("#lightColor").addEventListener("input", () => showPreviewOnly("Iluminação"));
+["#lightMode", "#lightBrightness", "#lightSpeed", "#sleepMinutes", "#deepSleepMinutes"].forEach(selector => document.querySelector(selector).addEventListener("change", () => showPreviewOnly("Iluminação")));
+document.querySelectorAll(".button-action").forEach(select => select.addEventListener("change", () => showPreviewOnly("Mapeamento dos botões")));
 document.querySelector("#activeStage").addEventListener("change", event => { activeStage = Number(event.target.value); showPreviewOnly("Estágio ativo"); });
 ["#angleSnap", "#rippleControl"].forEach(selector => document.querySelector(selector).addEventListener("change", () => showPreviewOnly("Sensor")));
 document.querySelector("#debounce").addEventListener("change", () => showPreviewOnly("Debounce"));
