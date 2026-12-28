@@ -97,12 +97,14 @@ function showPreviewOnly(setting) {
     });
     const buttonActions = [...document.querySelectorAll(".button-action")].map(select => select.value);
     const buttonReport = window.X11Protocol.buildButtonMapReport(buttonActions);
+    const dpiDecodedPreview = window.X11Protocol.decodeDpiReport(dpiReport);
+    const dpiQuantized = dpiDecodedPreview && dpiDecodedPreview.stages.some((value, index) => value !== dpiValues[index]);
     const valid = window.X11Protocol.validateReport(dpiReport,0x04,56) &&
       window.X11Protocol.validateReport(pollingReport,0x06,9) &&
       window.X11Protocol.validateReport(lightingReport,0x05,15) &&
       window.X11Protocol.validateButtonMapReport(buttonReport);
     previewStatus.textContent = valid
-      ? `${setting}: prévia local montada e checksum validado. Isto não representa uma leitura do mouse; nada foi enviado.`
+      ? `${setting}: prévia local montada e checksum validado. ${dpiQuantized ? "Atenção: alguns DPI são arredondados pela codificação do protocolo; confira os valores efetivamente representados. " : ""}Isto não representa uma leitura do mouse; nada foi enviado.`
       : "Falha na validação local da prévia. Nada foi enviado ao mouse.";
   } catch (error) {
     previewStatus.textContent = `Prévia não validada: ${error.message}. Nada foi enviado ao mouse.`;
