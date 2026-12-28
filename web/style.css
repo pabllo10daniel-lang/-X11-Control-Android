@@ -43,3 +43,7 @@
 .button-map .control-row{margin:7px 0}
 .button-map .control-row select{max-width:175px;min-width:0;width:62%}
 @media(max-width:520px){.button-map{grid-template-columns:1fr}.button-map .control-row select{width:64%}}
+
+
+/* Keeps local preview feedback separate from real device connection status. */
+.preview-status{margin:14px 0 0;padding:12px 14px;border:1px solid rgba(85,230,165,.22);border-radius:12px;background:rgba(85,230,165,.06);color:#b8c9c1;font-size:.82rem;line-height:1.5}
