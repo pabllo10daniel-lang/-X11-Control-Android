@@ -82,7 +82,8 @@ function showPreviewOnly(setting) {
     const pollingReport = window.X11Protocol.buildPollingReport(pollingHz);
     const color = document.querySelector("#lightColor").value;
     const rgb = [1,3,5].map(i => parseInt(color.slice(i, i+2), 16));
-    const lightingReport = window.X11Protocol.buildLightingReport({red:rgb[0],green:rgb[1],blue:rgb[2]});
+    const debounce = Number(document.querySelector("#debounce").value);
+    const lightingReport = window.X11Protocol.buildLightingReport({red:rgb[0],green:rgb[1],blue:rgb[2],debounce});
     const valid = window.X11Protocol.validateReport(dpiReport,0x04,56) &&
       window.X11Protocol.validateReport(pollingReport,0x06,9) &&
       window.X11Protocol.validateReport(lightingReport,0x05,15);
@@ -105,6 +106,7 @@ document.querySelector("#polling").addEventListener("click", (event) => {
 document.querySelector("#lightColor").addEventListener("input", () => showPreviewOnly("Iluminação"));
 document.querySelector("#activeStage").addEventListener("change", event => { activeStage = Number(event.target.value); showPreviewOnly("Estágio ativo"); });
 ["#angleSnap", "#rippleControl"].forEach(selector => document.querySelector(selector).addEventListener("change", () => showPreviewOnly("Sensor")));
+document.querySelector("#debounce").addEventListener("change", () => showPreviewOnly("Debounce"));
 
 const secure = window.isSecureContext;
 const supportsWebHid = "hid" in navigator;
