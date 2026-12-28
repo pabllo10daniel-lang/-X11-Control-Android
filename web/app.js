@@ -10,7 +10,6 @@ const DEVICES = [
 ];
 
 const dpiDefaults = [800, 1600, 2400, 3200, 5000, 22000];
-try { runProtocolSelfTests(); } catch (error) { browserMessage.textContent = error.message; notice.classList.add("warning"); connectButton.disabled = true; }
 function runProtocolSelfTests() {
   const p = window.X11Protocol;
   const dpi = p.buildDpiReport([800,1600,2400,3200,5000,22000],2,false,true,stageColors);
@@ -30,6 +29,7 @@ function runProtocolSelfTests() {
 }
 
 const stageColors = [[255,0,0],[0,255,0],[0,0,255],[255,255,0],[0,255,255],[255,0,255]];
+try { runProtocolSelfTests(); } catch (error) { browserMessage.textContent = error.message; notice.classList.add("warning"); connectButton.disabled = true; }
 const stages = document.querySelector("#dpiStages");
 dpiDefaults.forEach((dpi, index) => {
   const item = document.createElement("div");
