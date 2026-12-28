@@ -72,8 +72,17 @@ object UsbDiagnostics {
         }
 
         val inputIds = InputDevice.getDeviceIds()
+        val inputs = inputIds.mapNotNull { InputDevice.getDevice(it) }
+        val compxReceiverEntries = inputs.filter { isObservedCompxWirelessReceiver(it.vendorId, it.productId, it.isExternal) }
         appendLine("DISPOSITIVOS DE ENTRADA RECONHECIDOS PELO ANDROID: ${inputIds.size}")
         appendLine("Esta lista é independente de UsbManager; um item aqui não prova sozinho que seja USB.")
+        if (compxReceiverEntries.isNotEmpty()) {
+            appendLine("IDENTIFICAÇÃO PROVÁVEL: receptor sem fio Compx 2.4 GHz observado no teste Redragon M815-STD (VID:PID 3554:F5D5).")
+            appendLine("Entradas lógicas com esse VID:PID e marcadas como externas: ${compxReceiverEntries.size}. Isso não representa necessariamente a mesma quantidade de receptores físicos.")
+            appendLine("UsbManager não forneceu descritores USB nesta captura; não há interfaces/endpoints disponíveis para inspeção por esta API.")
+            appendLine("Nenhum protocolo de configuração foi acessado e nenhum comando foi enviado.")
+            appendLine()
+        }
         if (inputIds.isEmpty()) {
             appendLine("Nenhum dispositivo de entrada foi retornado pelo Android.")
         }
@@ -123,3 +132,8 @@ fun UsbDiagnosticsScreen(
         }
     }
 }
+
+
+/** Matches only the receiver VID/PID observed in the M815-STD 2.4 GHz test. */
+internal fun isObservedCompxWirelessReceiver(vendorId: Int, productId: Int, isExternal: Boolean): Boolean =
+    isExternal && vendorId == 0x3554 && productId == 0xF5D5
