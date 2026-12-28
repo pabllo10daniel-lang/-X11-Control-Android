@@ -73,7 +73,7 @@ object UsbDiagnostics {
 
         val inputIds = InputDevice.getDeviceIds()
         val inputs = inputIds.mapNotNull { InputDevice.getDevice(it) }
-        val compxReceiverEntries = inputs.filter { isObservedCompxWirelessReceiver(it.vendorId, it.productId, it.isExternal) }
+        val compxReceiverEntries = inputs.filter { Build.VERSION.SDK_INT >= 29 && isObservedCompxWirelessReceiver(it.vendorId, it.productId, it.isExternal) }
         appendLine("DISPOSITIVOS DE ENTRADA RECONHECIDOS PELO ANDROID: ${inputIds.size}")
         appendLine("Esta lista é independente de UsbManager; um item aqui não prova sozinho que seja USB.")
         if (compxReceiverEntries.isNotEmpty()) {
