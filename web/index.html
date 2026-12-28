@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0d12">
+  <title>X11 Araújo — Configurador Web</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="X11 Araújo início"><span class="brand-mark">X</span><span>X11 <b>ARAÚJO</b><small>WEB CONFIGURATOR</small></span></a>
+      <span class="version">PRÉVIA WEB · 0.1.0</span>
+    </header>
+    <section class="hero">
+      <div>
+        <p class="eyebrow">CONTROLE DO SEU MOUSE</p>
+        <h1>Seu X11.<br><em>Do seu jeito.</em></h1>
+        <p class="intro">Configure seu Attack Shark X11 direto pelo navegador. Conecte o mouse por USB para começar.</p>
+        <button id="connect" class="primary"><span class="usb-icon">⌁</span> Conectar mouse</button>
+        <p id="connection" class="connection" role="status">Aguardando conexão USB</p>
+      </div>
+      <div class="mouse-art" aria-hidden="true"><div class="glow"></div><div class="mouse"><div class="wheel"></div><div class="stripe"></div></div><span class="model">ATTACK SHARK X11</span></div>
+    </section>
+    <section class="notice" id="browserNotice"><span class="notice-dot"></span><div><b>Compatibilidade do navegador</b><p id="browserMessage">Verificando suporte a conexão USB/HID…</p></div></section>
+    <section class="section-heading"><div><p class="eyebrow">PERSONALIZAÇÃO</p><h2>Configurações do mouse</h2></div><span class="muted">As alterações só serão aplicadas após validar a comunicação.</span></section>
+    <section class="panel-grid">
+      <article class="panel dpi-panel">
+        <div class="panel-title"><div><span class="number">01</span><h3>Níveis de DPI</h3></div><span class="tag">6 ESTÁGIOS</span></div>
+        <p class="muted">Ajuste cada nível entre 50 e 22.000 DPI.</p>
+        <div id="dpiStages" class="dpi-stages"></div>
+        <p class="hint">Prévia visual: ainda não grava no mouse.</p>
+      </article>
+      <article class="panel">
+        <div class="panel-title"><div><span class="number">02</span><h3>Polling rate</h3></div></div>
+        <p class="muted">Frequência de comunicação USB.</p>
+        <div class="choice-grid" id="polling"><button>125 Hz</button><button>250 Hz</button><button class="selected">500 Hz</button><button>1000 Hz</button></div>
+        <div class="divider"></div>
+        <div class="panel-title"><div><span class="number">03</span><h3>Iluminação</h3></div></div>
+        <div class="color-row"><label for="lightColor">Cor personalizada</label><input id="lightColor" type="color" value="#55e6a5"></div>
+        <div class="muted small">Os efeitos disponíveis dependem do firmware do X11.</div>
+      </article>
+    </section>
+    <footer><span>X11 ARAÚJO <b>WEB</b></span><span>Projeto independente · Não afiliado à Attack Shark</span></footer>
+  </main>
+  <script src="./app.js"></script>
+</body>
+</html>
