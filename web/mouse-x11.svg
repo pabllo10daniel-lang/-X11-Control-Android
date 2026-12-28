@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 420" role="img" aria-labelledby="title desc">
+<title id="title">Mouse Attack Shark X11 — ilustração conceitual</title>
+<desc id="desc">Mouse gamer sem fio preto, visto em perspectiva superior, com botões divididos, roda central, botões laterais e iluminação RGB discreta.</desc>
+<defs>
+ <linearGradient id="shell" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#68717d"/><stop offset=".18" stop-color="#303945"/><stop offset=".53" stop-color="#111720"/><stop offset=".82" stop-color="#252e3a"/><stop offset="1" stop-color="#080b10"/></linearGradient>
+ <linearGradient id="left" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#596473"/><stop offset=".45" stop-color="#252d38"/><stop offset="1" stop-color="#111720"/></linearGradient>
+ <linearGradient id="right" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#404b59"/><stop offset=".5" stop-color="#1a222d"/><stop offset="1" stop-color="#0b1017"/></linearGradient>
+ <linearGradient id="rgb" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#62e6bb"/><stop offset=".35" stop-color="#6ba8ff"/><stop offset=".7" stop-color="#b28aff"/><stop offset="1" stop-color="#ff7ca8"/></linearGradient>
+ <linearGradient id="wheel" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#111820"/><stop offset=".5" stop-color="#8995a3"/><stop offset="1" stop-color="#111820"/></linearGradient>
+ <filter id="shadow" x="-40%" y="-40%" width="180%" height="190%"><feGaussianBlur stdDeviation="13"/></filter>
+ <filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="8"/></filter>
+ <clipPath id="bodyClip"><path d="M259 32 C192 30 129 72 104 142 C81 208 103 296 150 349 C178 381 218 393 260 393 C303 393 343 381 371 349 C418 296 439 208 416 142 C391 72 327 30 259 32Z"/></clipPath>
+</defs>
+<ellipse cx="263" cy="365" rx="158" ry="28" fill="#000" opacity=".62" filter="url(#shadow)"/>
+<ellipse cx="260" cy="355" rx="142" ry="22" fill="#55e6a5" opacity=".14" filter="url(#glow)"/>
+<g transform="rotate(-8 260 210)">
+ <path d="M259 32 C192 30 129 72 104 142 C81 208 103 296 150 349 C178 381 218 393 260 393 C303 393 343 381 371 349 C418 296 439 208 416 142 C391 72 327 30 259 32Z" fill="#070a0e" stroke="#798594" stroke-width="2"/>
+ <path d="M259 37 C195 35 136 77 113 145 C92 208 111 290 156 340 C183 370 220 383 260 384 C300 383 337 370 364 340 C409 290 428 208 407 145 C384 77 324 35 259 37Z" fill="url(#shell)"/>
+ <g clip-path="url(#bodyClip)">
+  <path d="M259 38 C210 39 168 66 145 105 C126 138 125 177 135 208 C160 197 196 181 222 151 C246 123 257 81 259 38Z" fill="url(#left)" stroke="#7c8794" stroke-opacity=".55"/>
+  <path d="M260 38 C309 39 351 66 374 105 C393 138 394 177 384 208 C359 197 323 181 297 151 C273 123 262 81 260 38Z" fill="url(#right)" stroke="#7c8794" stroke-opacity=".45"/>
+  <path d="M259 39 C257 84 249 119 231 149 C213 179 179 200 137 214" fill="none" stroke="#8793a1" stroke-opacity=".55" stroke-width="1.5"/>
+  <path d="M260 39 C262 84 270 119 288 149 C306 179 340 200 382 214" fill="none" stroke="#8793a1" stroke-opacity=".45" stroke-width="1.5"/>
+  <path d="M259 39 L260 151" stroke="#080c12" stroke-width="3"/>
+  <path d="M260 42 L260 148" stroke="#aeb8c4" stroke-opacity=".28"/>
+  <path d="M257 155 C238 164 233 186 238 210 C243 228 252 237 260 239 C268 237 277 228 282 210 C287 186 282 164 263 155Z" fill="#080d13" stroke="#74808e" stroke-width="1.5"/>
+  <rect x="249" y="164" width="22" height="49" rx="10" fill="url(#wheel)" stroke="#9aa5b1" stroke-width="1"/>
+  <path d="M253 174 H267 M253 180 H267 M253 186 H267 M253 192 H267 M253 198 H267" stroke="#d6dde5" stroke-opacity=".5" stroke-width="1.5"/>
+  <path d="M259 242 C250 262 248 290 260 317 C272 290 270 262 261 242" fill="#0b1119" stroke="#65717f" stroke-opacity=".7"/>
+  <path d="M146 221 C165 244 188 263 212 274 M374 221 C355 244 332 263 308 274" fill="none" stroke="#84909d" stroke-opacity=".22" stroke-width="2"/>
+  <path d="M132 302 C170 347 216 365 260 366 C304 365 350 347 388 302" fill="none" stroke="url(#rgb)" stroke-width="4" opacity=".95"/>
+  <path d="M132 302 C170 347 216 365 260 366 C304 365 350 347 388 302" fill="none" stroke="url(#rgb)" stroke-width="11" opacity=".28" filter="url(#glow)"/>
+  <path d="M105 206 C123 201 140 207 149 221 L157 250 C143 260 123 254 113 242Z" fill="#151c25" stroke="#778391" stroke-width="1.5"/>
+  <rect x="119" y="216" width="25" height="8" rx="4" transform="rotate(22 119 216)" fill="#8994a1" opacity=".75"/>
+  <rect x="123" y="230" width="25" height="8" rx="4" transform="rotate(22 123 230)" fill="#8994a1" opacity=".55"/>
+  <path d="M260 322 C252 334 252 348 260 359 C268 348 268 334 260 322Z" fill="#55e6a5" opacity=".18"/>
+ </g>
+ <path d="M259 32 C192 30 129 72 104 142 C81 208 103 296 150 349 C178 381 218 393 260 393 C303 393 343 381 371 349 C418 296 439 208 416 142 C391 72 327 30 259 32Z" fill="none" stroke="#a8b3c0" stroke-opacity=".35" stroke-width="2"/>
+ <path d="M113 144 C137 80 191 48 247 46" fill="none" stroke="#d4dce5" stroke-opacity=".28" stroke-width="3" stroke-linecap="round"/>
+ <text x="260" y="284" text-anchor="middle" fill="#9da8b5" opacity=".55" font-family="Arial,sans-serif" font-size="10" letter-spacing="2">ATTACK SHARK</text>
+</g>
+</svg>
