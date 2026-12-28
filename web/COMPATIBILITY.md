@@ -29,7 +29,7 @@ WebUSB não é um substituto garantido: o dispositivo aparece como HID e o siste
 3. Comparar os descritores observados com a documentação pública do protocolo e com `X11Protocol.kt`.
 4. Portar o protocolo para JavaScript com testes unitários de checksum, codificação/decodificação e tamanhos de relatório.
 5. Implementar leitura segura primeiro; só habilitar gravação após confirmação de modelo, ACK e releitura.
-6. Manter o APK como caminho de controle no Android enquanto o navegador do aparelho não oferecer transporte HID compatível.
+6. Não tratar o APK como requisito do produto. Se o navegador do aparelho não oferecer transporte HID compatível, registrar essa limitação e investigar uma solução Web compatível antes de anunciar suporte nesse aparelho.
 
 ## Segurança
 
