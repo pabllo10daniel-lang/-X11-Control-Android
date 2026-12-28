@@ -1,4 +1,5 @@
 const connection = document.querySelector("#connection");
+const previewStatus = document.querySelector("#previewStatus");
 const browserMessage = document.querySelector("#browserMessage");
 const connectButton = document.querySelector("#connect");
 const notice = document.querySelector("#browserNotice");
@@ -99,11 +100,11 @@ function showPreviewOnly(setting) {
       window.X11Protocol.validateReport(pollingReport,0x06,9) &&
       window.X11Protocol.validateReport(lightingReport,0x05,15) &&
       window.X11Protocol.validateButtonMapReport(buttonReport);
-    connection.textContent = valid
-      ? `${setting}: relatório de prévia montado e checksum validado. Nenhum dado foi enviado ao mouse.`
-      : "Falha na validação local do relatório. Nenhum dado foi enviado.";
+    previewStatus.textContent = valid
+      ? `${setting}: prévia local montada e checksum validado. Isto não representa uma leitura do mouse; nada foi enviado.`
+      : "Falha na validação local da prévia. Nada foi enviado ao mouse.";
   } catch (error) {
-    connection.textContent = `Prévia não validada: ${error.message}. Nenhum dado foi enviado.`;
+    previewStatus.textContent = `Prévia não validada: ${error.message}. Nada foi enviado ao mouse.`;
   }
 }
 
