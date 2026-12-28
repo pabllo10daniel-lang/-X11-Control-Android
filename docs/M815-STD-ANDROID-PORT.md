@@ -58,15 +58,26 @@ The app must:
 - Log VID, PID, device name, interface IDs/classes/subclasses/protocols, endpoint direction/type/max packet size, and transfer return values.
 - Distinguish wired, 2.4 GHz receiver, and Bluetooth paths in diagnostics where Android exposes that information.
 
+## Built-in diagnostics (do not depend on a third-party USB info app)
+
+The owner previously tried a generic USB information app and found it unhelpful. Therefore, the development APK should include its own model-neutral USB diagnostic screen. It must enumerate every attached USB device regardless of VID/PID and show:
+- VID/PID in hexadecimal, device name, manufacturer/product strings when Android exposes them.
+- Every interface: ID, class, subclass, protocol, and endpoint count.
+- Every endpoint: address, direction, transfer type, max packet size, and interval.
+- Permission/open status and exact return/error values from any explicitly requested read-only probe.
+- A copyable/exportable diagnostic report.
+
+The diagnostic screen must not claim HID interfaces, detach drivers, poll interrupt-IN endpoints, or send SET_REPORT/SET_FEATURE by default. Initial enumeration should be passive so the pointer remains usable in DeX. Any optional active read probe must be clearly separated, time-bounded, and require explicit user action.
+
 ## Required real-device evidence before protocol implementation
 
-Ask the owner to connect the M815-STD to the S10 Plus through the same DeX hub and provide:
-1. App diagnostic screen showing VID/PID and all USB interface/endpoint descriptors, first using the 2.4 GHz receiver.
-2. The same diagnostic in wired USB-C mode.
-3. Whether the mouse pointer continues moving in DeX while diagnostics run.
-4. Exact M815-STD physical label/revision if available.
+Use the app's own diagnostic screen on the friend's S10 Plus and DeX hub:
+1. Capture the 2.4 GHz receiver mode.
+2. Capture wired USB-C mode.
+3. Confirm whether the pointer continues moving while passive diagnostics are displayed.
+4. Record the exact M815-STD physical label/revision if available.
 
-If possible, collect a read-only HID report descriptor and safe GET_REPORT responses. Do not send SET_REPORT/SET_FEATURE until the protocol is established.
+If possible, collect a read-only HID report descriptor and safe GET_REPORT responses only after passive enumeration. Do not send SET_REPORT/SET_FEATURE until the protocol is established.
 
 ## Milestones
 
