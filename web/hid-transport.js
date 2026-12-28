@@ -80,9 +80,20 @@
     }
     return report;
   }
+  function publishBattery(event) {
+    const data = event.data;
+    if (event.reportId !== 0x03 || data.byteLength < 4) return;
+    const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    if (bytes[0] !== 0x55 || (bytes[1] !== 0x40 && bytes[1] !== 0x41)) return;
+    const state = bytes[2], reportedPercent = bytes[3];
+    if (![1,2,3].includes(state) || reportedPercent > 100) return;
+    const percent = state === 2 ? 100 : reportedPercent;
+    window.dispatchEvent(new CustomEvent("x11battery", {detail:{percent,charging:state===3}}));
+  }
   async function inspect(device) {
     checkDevice(device);
     if (!device.opened) await device.open();
+    device.addEventListener("inputreport", publishBattery);
     const identified = await waitForPassiveIdentity(device);
     if (!identified) {
       return {identified:false, message:"Nenhum evento passivo 03 55 recebido. Mova ou acorde o mouse e tente novamente. Nenhum relatório de configuração foi consultado."};
