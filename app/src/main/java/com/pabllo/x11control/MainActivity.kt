@@ -76,6 +76,8 @@ class MainActivity : ComponentActivity() {
     private var batteryPercent by mutableIntStateOf(-1)
     private var batteryCharging by mutableStateOf(false)
     private var batteryReading by mutableStateOf(false)
+    private var showUsbDiagnostics by mutableStateOf(false)
+    private var usbDiagnosticReport by mutableStateOf("")
     private val permissionAction by lazy { "$packageName.USB_PERMISSION" }
     private val usbConnectionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -139,20 +141,42 @@ class MainActivity : ComponentActivity() {
             }
             MaterialTheme(colorScheme = androidx.compose.material3.darkColorScheme(primary = Color(0xFFE5484D), secondary = Color(0xFFFF8585), background = Color(0xFF100D10), surface = Color(0xFF1B1518), onSurface = Color(0xFFF7ECEC))) {
                 Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF100D10)) {
-                    if (showSplash) X11SplashScreen() else X11Dashboard(
-                        status = status, details = details, busy = busy,
-                        batteryPercent = batteryPercent, batteryCharging = batteryCharging,
-                        batteryReading = batteryReading, onReadBattery = ::readBatteryOnce,
-                        onScan = ::scanForReceiver,
-                        onApplyPolling = ::applyPolling, onApplyDpi = ::applyDpiStages,
-                        onApplyLighting = ::applyLighting, onApplyButtonMapping = ::applyButtonMapping
-                    )
+                    if (showSplash) X11SplashScreen()
+                    else if (showUsbDiagnostics) {
+                        UsbDiagnosticsScreen(
+                            report = usbDiagnosticReport,
+                            onRefresh = ::refreshUsbDiagnostics,
+                            onBack = { showUsbDiagnostics = false }
+                        )
+                    } else {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            X11Dashboard(
+                                status = status, details = details, busy = busy,
+                                batteryPercent = batteryPercent, batteryCharging = batteryCharging,
+                                batteryReading = batteryReading, onReadBattery = ::readBatteryOnce,
+                                onScan = ::scanForReceiver,
+                                onApplyPolling = ::applyPolling, onApplyDpi = ::applyDpiStages,
+                                onApplyLighting = ::applyLighting, onApplyButtonMapping = ::applyButtonMapping
+                            )
+                            Button(
+                                onClick = {
+                                    refreshUsbDiagnostics()
+                                    showUsbDiagnostics = true
+                                },
+                                modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
+                            ) { Text("Diagnóstico USB") }
+                        }
+                    }
                 }
             }
         }
         scanForReceiver()
     }
 
+
+    private fun refreshUsbDiagnostics() {
+        usbDiagnosticReport = UsbDiagnostics.buildReport(usbManager.deviceList.values.toList())
+    }
 
     private fun scanForReceiver() {
         val devices = usbManager.deviceList.values.toList()
