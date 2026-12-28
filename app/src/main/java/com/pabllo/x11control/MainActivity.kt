@@ -82,11 +82,15 @@ class MainActivity : ComponentActivity() {
     private val usbConnectionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                UsbManager.ACTION_USB_DEVICE_ATTACHED -> scanForReceiver()
+                UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
+                    scanForReceiver()
+                    if (showUsbDiagnostics) refreshUsbDiagnostics()
+                }
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> {
                     status = "Receptor USB desconectado."
                     details = "Conecte novamente o receptor X11 por OTG."
                     busy = false
+                    if (showUsbDiagnostics) refreshUsbDiagnostics()
                 }
             }
         }
