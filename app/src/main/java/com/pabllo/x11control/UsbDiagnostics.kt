@@ -106,6 +106,7 @@ object UsbDiagnostics {
 fun UsbDiagnosticsScreen(
     report: String,
     onRefresh: () -> Unit,
+    onReadHidDescriptor: () -> Unit,
     onBack: () -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
@@ -123,6 +124,10 @@ fun UsbDiagnosticsScreen(
             OutlinedButton(onClick = { clipboard.setText(AnnotatedString(report)) }) { Text("Copiar relatório") }
             OutlinedButton(onClick = onBack) { Text("Voltar") }
         }
+        OutlinedButton(onClick = onReadHidDescriptor, modifier = Modifier.fillMaxWidth()) {
+            Text("Ler descritor HID do Redragon (somente leitura / USB-C)")
+        }
+        Text("Use somente com o M815-STD conectado pelo cabo USB-C. A leitura pede permissão USB, não reserva interfaces e não envia comandos de configuração.", style = MaterialTheme.typography.bodySmall)
         Card(modifier = Modifier.fillMaxWidth().weight(1f)) {
             Text(
                 text = report.ifBlank { "Toque em Atualizar para listar os dispositivos USB e de entrada." },
