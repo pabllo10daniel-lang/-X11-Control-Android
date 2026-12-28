@@ -118,5 +118,58 @@
     return expectedId === 0x06 && [0x08,0x04,0x02,0x01].includes(report[3]) && report[4] === ((~report[3])&0xFF);
   }
 
-  window.X11Protocol = Object.freeze({checksum,dpiToStep,encodeStep,buildDpiReport,buildPollingReport,buildLightingReport,readRequest,validateReport});
+  function decodePollingReport(report) {
+    if (!(report instanceof Uint8Array) || report.length !== 9 || report[0] !== 0x06 || report[1] !== 9 || report[2] !== 1) return null;
+    return ({0x08:125,0x04:250,0x02:500,0x01:1000})[report[3]] || null;
+  }
+
+  function decodeLightingReport(report) {
+    if (!(report instanceof Uint8Array) || report.length !== 15 || report[0] !== 0x05 || report[1] !== 15 || report[2] !== 1) return null;
+    const [hi,lo] = checksum(report,3,10);
+    if (report[11] !== hi || report[12] !== lo) return null;
+    const mode = report[3] >>> 4;
+    const speedCode = report[4] & 0x0F;
+    const brightness = report[5] & 0x0F;
+    const deepSleep = (report[4] & 0xF0) | ((report[5] & 0xF0) >>> 4);
+    const sleep = report[9], debounce = report[10];
+    if (mode > 6 || speedCode < 1 || speedCode > 5 || brightness < 1 || brightness > 8 ||
+        deepSleep < 1 || deepSleep > 60 || sleep < 1 || sleep > 60 || debounce < 2 || debounce > 25 ||
+        ((mode !== 1 && mode !== 5) && brightness !== 8)) return null;
+    return {mode,speed:9-speedCode,brightness,red:report[6],green:report[7],blue:report[8],sleepMinutes:sleep,deepSleepMinutes:deepSleep,debounce};
+  }
+
+  function decodeDpiReport(report) {
+    if (!(report instanceof Uint8Array) || report.length !== 56 || report[0] !== 0x04 || report[1] !== 0x38 || report[2] !== 1) return null;
+    const [hi,lo] = checksum(report,3,49);
+    if (report[50] !== hi || report[51] !== lo) return null;
+    const mask = report[5], count = mask.toString(2).replace(/0/g,"").length;
+    if (count < 1 || count > 6 || mask !== (1 << count)-1) return null;
+    const activeStage = report[24];
+    if (activeStage < 1 || activeStage > count) return null;
+    const stages = [];
+    for (let i=0;i<count;i++) {
+      const code=report[8+i], low=report[16+i], high=(report[6] & (1<<i)) !== 0;
+      let step;
+      if (high && low===0) {
+        const idx=SENSOR_CODES.findIndex((v,index)=>index>=121 && index<=200 && v===code);
+        if (idx<0) return null;
+        step=idx+100;
+      } else if (high && low===1) step=Math.round(code*170.2/100+100);
+      else if (!high && low===1) {
+        const idx=SENSOR_CODES.findIndex((v,index)=>index>=201 && index<=220 && v===code);
+        if (idx<0) return null;
+        step=idx;
+      } else if (!high && low===0) {
+        const idx=SENSOR_CODES.findIndex((v,index)=>index<=200 && v===code);
+        if (idx<0) return null;
+        step=idx;
+      } else return null;
+      const dpi=step<=200 ? step*50 : (step-100)*100;
+      if (dpi<50 || dpi>22000) return null;
+      stages.push(dpi);
+    }
+    return {stages,activeStage,angleSnap:(report[3]&1)!==0,rippleControl:(report[4]&1)!==0};
+  }
+
+  window.X11Protocol = Object.freeze({checksum,dpiToStep,encodeStep,buildDpiReport,buildPollingReport,buildLightingReport,readRequest,validateReport,decodePollingReport,decodeLightingReport,decodeDpiReport});
 })();
