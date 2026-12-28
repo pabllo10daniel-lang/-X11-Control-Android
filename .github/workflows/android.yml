@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [ "main", "ui/fixed-dashboard-redesign" ]
+    branches: [ "main", "ui/fixed-dashboard-redesign", "feature/redragon-m815-std-android" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
