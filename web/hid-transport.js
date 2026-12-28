@@ -50,12 +50,23 @@
     const total = REPORT_LENGTHS[targetId];
     if (!total) throw new Error("Relatório não permitido.");
     const request = Uint8Array.from([targetId,total,0,1,0,0,0]);
-    await device.sendFeatureReport(0xA0, request);
-    await sleep(500);
-    const handshake = await device.receiveFeatureReport(0xA0);
-    if (handshake.byteLength < 7 || handshake.getUint8(0) !== 0x01) {
-      throw new Error("Handshake de leitura 0xA0 não confirmou o relatório 0x" + targetId.toString(16).toUpperCase());
+    let handshake = null;
+    let lastError = null;
+    for (let attempt=0; attempt<5; attempt++) {
+      try {
+        await device.sendFeatureReport(0xA0, request);
+        await sleep(500);
+        const candidate = await device.receiveFeatureReport(0xA0);
+        if (candidate.byteLength >= 7 && candidate.getUint8(0) === 0x01) {
+          handshake = candidate;
+          break;
+        }
+        lastError = new Error("Handshake sem confirmação na tentativa " + (attempt+1) + "/5.");
+      } catch (error) { lastError = error; }
+      await sleep(200);
     }
+    if (!handshake) throw new Error("Handshake 0xA0 não confirmou o relatório 0x" +
+      targetId.toString(16).toUpperCase() + (lastError ? ": " + lastError.message : ""));
     const data = await device.receiveFeatureReport(targetId);
     if (data.byteLength !== total - 1) {
       throw new Error("Leitura 0x" + targetId.toString(16).toUpperCase() +
