@@ -38,3 +38,8 @@
 .toggle-list b{font-size:11px;color:var(--text)}
 .toggle-list small{font-size:9px;line-height:1.4;color:var(--muted);margin-top:3px}
 @media(max-width:700px){.toggle-list{grid-template-columns:1fr 1fr}}
+
+.button-map{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.button-map .control-row{margin:7px 0}
+.button-map .control-row select{max-width:175px;min-width:0;width:62%}
+@media(max-width:520px){.button-map{grid-template-columns:1fr}.button-map .control-row select{width:64%}}
