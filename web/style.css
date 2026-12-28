@@ -19,3 +19,11 @@
 .notice{backdrop-filter:blur(12px)}
 @media(max-width:700px){.mouse-art{height:auto;min-height:220px;grid-row:1;margin:-8px 0 8px}.mouse-render{width:min(100%,340px);max-height:245px}.hero{padding-top:30px}.hero h1{font-size:clamp(44px,12vw,58px)}}
 @media(prefers-reduced-motion:reduce){.mouse-render{animation:none}.primary,.stage,.choice-grid button{transition:none}}
+
+.battery-card{display:flex;align-items:center;gap:16px;padding:18px 20px;margin:0 0 28px;background:linear-gradient(115deg,#151d22,#111720 65%,#17221e);border:1px solid #2b3b37;border-radius:15px;box-shadow:0 12px 30px #0002}
+.battery-icon{position:relative;width:48px;height:25px;border:2px solid #849393;border-radius:6px;padding:3px;flex:none}
+.battery-icon:after{content:"";position:absolute;right:-6px;top:7px;width:4px;height:8px;background:#849393;border-radius:0 3px 3px 0}
+.battery-icon span{display:block;height:100%;width:0;border-radius:2px;background:#55e6a5;transition:width .3s ease}
+.battery-copy{min-width:0;flex:1}.battery-copy .eyebrow{margin:0 0 3px;font-size:9px}.battery-copy strong{display:block;font-size:23px;letter-spacing:-.04em}.battery-copy p{margin:2px 0 0;color:var(--muted);font-size:11px;line-height:1.4}
+.battery-chip{font:9px 'DM Mono',monospace;letter-spacing:.1em;color:#9aa6ad;border:1px solid #34413f;padding:7px 9px;border-radius:20px;white-space:nowrap}
+@media(max-width:480px){.battery-card{gap:12px;padding:15px}.battery-chip{font-size:8px;padding:6px}.battery-copy strong{font-size:20px}}
