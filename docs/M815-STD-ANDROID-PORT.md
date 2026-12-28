@@ -111,16 +111,18 @@ The passive Android USB report for the friend's mouse connected by USB-C showed:
 
 This is a real observation from the M815-STD test device, but does not identify the configuration protocol by itself. HID feature/control transfers may exist even when no interrupt-OUT endpoint is listed.
 
-### Candidate 2.4 GHz receiver ID — not yet confirmed on M815-STD
+### Confirmed 2.4 GHz receiver identity from Android InputDevice
 
-Independent public Linux USB enumeration logs identify `3554:F55D` as a Compx 2.4 GHz wireless receiver, while `3554:F55E` is listed as a Compx 3-mode wired mouse:
-- https://paste.cachyos.org/p/c8c1279
-- https://githubhelp.com/Qehbr/m913-ctl/issues/4
+A later passive diagnostic capture on the friend's Galaxy S10 Plus / DeX, with the M815-STD connected through its 2.4 GHz receiver, returned zero entries from `UsbManager.deviceList` but exposed two external Android input devices:
 
-A separate public WebHID project documents the same pair for Redragon G49 / M916 Pro 1K hardware using PAW3311 / PAW3395 families:
-- https://github.com/dongkid/g49-web-control
+- Name: `CX 2.4G Wireless Receiver`
+- VID:PID: `3554:F5D5`
+- Android InputDevice IDs: `94` and `95`
+- Both entries report `external=true`; one exposes sources `0x00000101`, the other `0x01002313`.
 
-This makes `3554:F55D` a strong candidate to look for in the M815-STD receiver mode, but it is **not confirmed for M815-STD**. Similar sensor or vendor IDs do not prove identical board identity or configuration protocol. Do not enable writes based on this candidate alone.
+This is direct evidence that the Android input subsystem recognizes the M815-STD 2.4 GHz receiver as `3554:F5D5`, even though `UsbManager` does not list it in this capture. The two InputDevice entries are separate logical input devices associated with the same receiver, not evidence of two physical receivers. The earlier `3554:F55D` candidate came from unrelated Compx/Redragon references and is not the ID observed on this M815-STD; do not use it as the receiver identity.
+
+This capture confirms receiver enumeration through Android's input subsystem, but does not reveal the receiver's USB interfaces, HID report descriptor, feature-report transport, or configuration protocol. It does not authorize any write commands. Keep all M815-STD diagnostics passive until the protocol is independently established.
 
 ### 2.4 GHz capture behavior
 
@@ -132,3 +134,8 @@ The passive diagnostic now also enumerates Android `InputDevice` entries (ID, na
 - neither API exposing the mouse.
 
 This additional enumeration does not open or claim USB interfaces and does not send commands. It is intended to preserve normal pointer behavior in DeX.
+
+
+### Interpretation of 2.4 GHz InputDevice capture (2026-12-27)
+
+The `UsbManager`/`InputDevice` discrepancy is now narrowed: Android's input subsystem can expose the receiver as external input devices while the app's `UsbManager.deviceList` remains empty. This is not sufficient to conclude that the receiver is Bluetooth, missing, or defective. It is also not sufficient to perform HID control transfers because the passive report contains no USB interface/endpoint descriptors for the receiver. The next engineering step is to investigate safe Android-side discovery/descriptor access for this exact receiver path, without claiming interfaces or interrupting DeX pointer operation. No further user-side third-party USB-info app is required.
