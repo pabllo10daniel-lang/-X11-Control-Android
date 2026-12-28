@@ -78,6 +78,7 @@ class MainActivity : ComponentActivity() {
     private var batteryReading by mutableStateOf(false)
     private var showUsbDiagnostics by mutableStateOf(false)
     private var usbDiagnosticReport by mutableStateOf("")
+    private var pendingRedragonDescriptorRead by mutableStateOf(false)
     private val permissionAction by lazy { "$packageName.USB_PERMISSION" }
     private val usbConnectionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -108,8 +109,14 @@ class MainActivity : ComponentActivity() {
                 status = "Não foi possível identificar o dispositivo USB."
                 busy = false
             } else if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
-                inspectDevice(device)
+                if (pendingRedragonDescriptorRead) {
+                    pendingRedragonDescriptorRead = false
+                    readRedragonHidReportDescriptor(device)
+                } else {
+                    inspectDevice(device)
+                }
             } else {
+                pendingRedragonDescriptorRead = false
                 status = "Permissão USB negada. Autorize o acesso quando o Android perguntar."
                 busy = false
             }
@@ -150,6 +157,7 @@ class MainActivity : ComponentActivity() {
                         UsbDiagnosticsScreen(
                             report = usbDiagnosticReport,
                             onRefresh = ::refreshUsbDiagnostics,
+                            onReadHidDescriptor = ::requestRedragonHidDescriptorRead,
                             onBack = { showUsbDiagnostics = false }
                         )
                     } else {
@@ -180,6 +188,74 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshUsbDiagnostics() {
         usbDiagnosticReport = UsbDiagnostics.buildReport(usbManager.deviceList.values.toList())
+    }
+
+    private fun requestRedragonHidDescriptorRead() {
+        val device = usbManager.deviceList.values.firstOrNull {
+            it.vendorId == 0x3554 && it.productId == 0xF55E
+        }
+        if (device == null) {
+            usbDiagnosticReport += "\\nLEITURA HID CANCELADA: conecte o Redragon M815-STD pelo cabo USB-C. O receptor 2.4 GHz não está acessível pelo UsbManager nesta captura.\\n"
+            return
+        }
+        if (busy) return
+        if (usbManager.hasPermission(device)) {
+            readRedragonHidReportDescriptor(device)
+        } else {
+            pendingRedragonDescriptorRead = true
+            busy = true
+            status = "Aguardando permissão USB para ler somente o descritor HID..."
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+            val permissionIntent = PendingIntent.getBroadcast(
+                this, 1, Intent(permissionAction).setPackage(packageName), flags
+            )
+            usbManager.requestPermission(device, permissionIntent)
+        }
+    }
+
+    /**
+     * Standard USB GET_DESCRIPTOR for the HID report descriptor on interface 1.
+     * Read-only: no interface claim/detach, no endpoint polling, and no HID/vendor writes.
+     */
+    private fun readRedragonHidReportDescriptor(device: UsbDevice) {
+        busy = true
+        status = "Lendo descritor HID do Redragon (somente leitura)..."
+        Thread {
+            val output = try {
+                val connection = usbManager.openDevice(device)
+                    ?: throw IllegalStateException("UsbManager.openDevice retornou null.")
+                try {
+                    val buffer = ByteArray(512)
+                    val transferred = connection.controlTransfer(
+                        0x81, // device-to-host | standard | interface
+                        0x06, // GET_DESCRIPTOR
+                        0x2200, // HID report descriptor, index 0
+                        1, // interface number 1 (configuration channel candidate)
+                        buffer,
+                        buffer.size,
+                        1200
+                    )
+                    if (transferred < 0) {
+                        "GET_DESCRIPTOR falhou: controlTransfer retornou $transferred. Nenhum comando de configuração foi enviado."
+                    } else if (transferred == 0) {
+                        "GET_DESCRIPTOR retornou zero bytes. Nenhum comando de configuração foi enviado."
+                    } else {
+                        val hex = buffer.copyOf(transferred).joinToString(" ") { "%02X".format(it) }
+                        "LEITURA HID REPORT DESCRIPTOR — Redragon M815-STD\\nVID:PID 3554:F55E\\nInterface: 1\\nBytes recebidos: $transferred\\nDados HEX:\\n$hex\\n\\nLeitura padrão GET_DESCRIPTOR concluída. Nenhuma interface foi reservada e nenhum comando de configuração foi enviado."
+                    }
+                } finally {
+                    connection.close()
+                }
+            } catch (error: Exception) {
+                "Falha na leitura do descritor HID: ${error.message ?: error.javaClass.simpleName}. Nenhum comando de configuração foi enviado."
+            }
+            runOnUiThread {
+                usbDiagnosticReport += "\\n\\n$output\\n"
+                status = "Leitura de descritor finalizada."
+                busy = false
+                pendingRedragonDescriptorRead = false
+            }
+        }.apply { name = "Redragon-HID-Descriptor-ReadOnly"; isDaemon = true; start() }
     }
 
     private fun scanForReceiver() {
