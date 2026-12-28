@@ -22,6 +22,7 @@ const DEVICES = [
 ];
 
 const dpiDefaults = [800, 1600, 2400, 3200, 5000, 22000];
+let activeStage = 2;
 function runProtocolSelfTests() {
   const p = window.X11Protocol;
   const dpi = p.buildDpiReport([800,1600,2400,3200,5000,22000],2,false,true,stageColors);
@@ -75,7 +76,7 @@ dpiDefaults.forEach((dpi, index) => {
 function showPreviewOnly(setting) {
   try {
     const dpiValues = [...stages.querySelectorAll("input")].map(input => Number(input.value));
-    const dpiReport = window.X11Protocol.buildDpiReport(dpiValues, 2, false, true, stageColors);
+    const dpiReport = window.X11Protocol.buildDpiReport(dpiValues, activeStage, document.querySelector("#angleSnap").checked, document.querySelector("#rippleControl").checked, stageColors);
     const pollingButton = document.querySelector("#polling .selected");
     const pollingHz = Number(pollingButton?.textContent.replace(" Hz", "")) || 1000;
     const pollingReport = window.X11Protocol.buildPollingReport(pollingHz);
@@ -102,6 +103,8 @@ document.querySelector("#polling").addEventListener("click", (event) => {
 });
 
 document.querySelector("#lightColor").addEventListener("input", () => showPreviewOnly("Iluminação"));
+document.querySelector("#activeStage").addEventListener("change", event => { activeStage = Number(event.target.value); showPreviewOnly("Estágio ativo"); });
+["#angleSnap", "#rippleControl"].forEach(selector => document.querySelector(selector).addEventListener("change", () => showPreviewOnly("Sensor")));
 
 const secure = window.isSecureContext;
 const supportsWebHid = "hid" in navigator;
