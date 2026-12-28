@@ -10,6 +10,25 @@ const DEVICES = [
 ];
 
 const dpiDefaults = [800, 1600, 2400, 3200, 5000, 22000];
+try { runProtocolSelfTests(); } catch (error) { browserMessage.textContent = error.message; notice.classList.add("warning"); connectButton.disabled = true; }
+function runProtocolSelfTests() {
+  const p = window.X11Protocol;
+  const dpi = p.buildDpiReport([800,1600,2400,3200,5000,22000],2,false,true,stageColors);
+  const polling = p.buildPollingReport(1000);
+  const light = p.buildLightingReport();
+  const checks = [
+    p.validateReport(dpi,0x04,56),
+    p.validateReport(polling,0x06,9),
+    p.validateReport(light,0x05,15),
+    dpi[5] === 0x3F,
+    dpi[24] === 2,
+    dpi[49] === 0x02,
+    polling[3] === 0x01 && polling[4] === 0xFE
+  ];
+  if (checks.some(value => !value)) throw new Error("Falha nos testes internos do protocolo HID.");
+  return checks.length;
+}
+
 const stageColors = [[255,0,0],[0,255,0],[0,0,255],[255,255,0],[0,255,255],[255,0,255]];
 const stages = document.querySelector("#dpiStages");
 dpiDefaults.forEach((dpi, index) => {
