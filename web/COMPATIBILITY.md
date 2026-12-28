@@ -57,3 +57,8 @@ WebUSB não é um substituto garantido: o dispositivo aparece como HID e o siste
 ## Política de segurança
 
 Nenhuma escrita está habilitada nesta versão. Não liberar gravações com base apenas em VID/PID ou seleção do dispositivo. Não apresentar valores de prévia como valores reais do mouse. Não anunciar o site como configurador concluído até passar por testes reais de leitura e gravação com ACK/releitura.
+
+
+### Precisão de DPI em valores altos
+
+O codificador original do X11 representa a faixa acima de 20.000 DPI por um código compacto e aproximado. Por isso, alguns valores válidos de entrada podem ser decodificados para o passo representável mais próximo. A prévia agora avisa quando isso acontece; os valores só poderão ser confirmados no dispositivo após leitura física validada.
