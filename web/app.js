@@ -59,13 +59,14 @@ dpiDefaults.forEach((dpi, index) => {
   input.type = "number";
   input.min = "50";
   input.max = "22000";
-  input.step = "50";
+  input.step = "any";
   input.value = String(dpi);
   input.setAttribute("aria-label", `DPI do estágio ${index + 1}`);
   input.addEventListener("change", () => {
     const value = Number(input.value);
-    if (!Number.isInteger(value) || value < 50 || value > 22000) {
-      input.setCustomValidity("Use um valor inteiro entre 50 e 22.000.");
+    const validIncrement = value <= 10000 ? value % 50 === 0 : value % 100 === 0;
+    if (!Number.isInteger(value) || value < 50 || value > 22000 || !validIncrement) {
+      input.setCustomValidity("Use intervalos de 50 DPI até 10.000 e de 100 DPI acima disso.");
       input.reportValidity();
       return;
     }
@@ -154,6 +155,11 @@ function applyReadbackToControls({dpi, polling, lighting}) {
       input.value = String(dpi.stages[index] ?? input.value);
     });
     activeStage = dpi.activeStage;
+    if (Array.isArray(dpi.colors) && dpi.colors.length === 6) {
+      dpi.colors.forEach((color, index) => {
+        if (Array.isArray(color) && color.length === 3) stageColors[index] = [...color];
+      });
+    }
     document.querySelector("#activeStage").value = String(dpi.activeStage);
     document.querySelector("#angleSnap").checked = dpi.angleSnap;
     document.querySelector("#rippleControl").checked = dpi.rippleControl;
