@@ -148,6 +148,37 @@ function describeCollections(device) {
   }).join(" | ");
 }
 
+function applyReadbackToControls({dpi, polling, lighting}) {
+  if (dpi) {
+    [...stages.querySelectorAll("input")].forEach((input, index) => {
+      input.value = String(dpi.stages[index] ?? input.value);
+    });
+    activeStage = dpi.activeStage;
+    document.querySelector("#activeStage").value = String(dpi.activeStage);
+    document.querySelector("#angleSnap").checked = dpi.angleSnap;
+    document.querySelector("#rippleControl").checked = dpi.rippleControl;
+  }
+  if (polling) {
+    document.querySelectorAll("#polling button").forEach(button => {
+      button.classList.toggle("selected", Number(button.textContent.replace(" Hz", "")) === polling);
+    });
+  }
+  if (lighting) {
+    document.querySelector("#lightMode").value = String(lighting.mode);
+    document.querySelector("#lightSpeed").value = String(lighting.speed);
+    document.querySelector("#lightBrightness").value = String(lighting.brightness);
+    document.querySelector("#lightColor").value = "#" + [lighting.red, lighting.green, lighting.blue]
+      .map(value => value.toString(16).padStart(2, "0")).join("");
+    document.querySelector("#sleepMinutes").value = String(lighting.sleepMinutes);
+    document.querySelector("#deepSleepMinutes").value = String(lighting.deepSleepMinutes);
+    document.querySelector("#debounce").value = String(lighting.debounce);
+  }
+  const loaded = [dpi && "DPI", polling && "polling", lighting && "iluminação"].filter(Boolean);
+  previewStatus.textContent = loaded.length
+    ? "Leitura validada do receptor: " + loaded.join(", ") + ". Os controles acima refletem somente os relatórios que passaram na validação; gravação continua desativada."
+    : "O modelo foi identificado, mas nenhum relatório de configuração passou na validação. Os controles continuam sendo apenas prévias locais.";
+}
+
 connectButton.addEventListener("click", async () => {
   if (!secure || !supportsWebHid) {
     connection.textContent = !secure
@@ -170,6 +201,7 @@ connectButton.addEventListener("click", async () => {
     const polling=result.reports[0x06] && p.decodePollingReport(result.reports[0x06]);
     const lighting=result.reports[0x05] && p.decodeLightingReport(result.reports[0x05]);
     const version=result.reports[0x0B];
+    applyReadbackToControls({dpi, polling, lighting});
     const lines=[
       "Modelo identificado por evento passivo 03 55.",
       "Firmware: "+(version?Array.from(version.slice(1,4)).map(v=>v.toString(16).padStart(2,"0")).join(" "):"não lido"),
