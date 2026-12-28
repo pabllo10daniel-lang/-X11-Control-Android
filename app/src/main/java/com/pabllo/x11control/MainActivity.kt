@@ -217,34 +217,58 @@ class MainActivity : ComponentActivity() {
      * Standard USB GET_DESCRIPTOR for the HID report descriptor on interface 1.
      * Read-only: no interface claim/detach, no endpoint polling, and no HID/vendor writes.
      */
-    /** Read-only staged USB descriptor probe. No interface claim or device writes. */
+    /** Read-only USB descriptor probe. Prefers Android raw descriptors before control GET_DESCRIPTOR. */
     private fun readRedragonHidReportDescriptor(device: UsbDevice) {
         busy = true
-        status = "Lendo descritores USB padrão (somente leitura)..."
+        status = "Inspecionando descritores USB (somente leitura)..."
         Thread {
             val output = try {
                 val connection = usbManager.openDevice(device)
                     ?: throw IllegalStateException("UsbManager.openDevice retornou null.")
                 try {
-                    fun readDescriptor(requestType: Int, value: Int, index: Int, length: Int): ByteArray {
+                    fun hex(bytes: ByteArray) = bytes.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
+                    fun controlIn(requestType: Int, value: Int, index: Int, length: Int): ByteArray {
                         require(length in 1..4096)
                         val buffer = ByteArray(length)
                         val count = connection.controlTransfer(requestType, 0x06, value, index, buffer, length, 1500)
                         if (count < 0) throw IllegalStateException("GET_DESCRIPTOR falhou: tipo=0x%02X valor=0x%04X índice=%d retorno=%d".format(requestType, value, index, count))
                         return buffer.copyOf(count)
                     }
-                    fun hex(bytes: ByteArray) = bytes.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
                     val report = StringBuilder("INVESTIGAÇÃO USB SOMENTE-LEITURA — M815-STD\\nVID:PID 3554:F55E\\n")
                     report.append("Nenhuma interface reservada; nenhuma escrita enviada.\\n\\n")
-                    val dev = readDescriptor(0x80, 0x0100, 0, 18)
-                    report.append("DEVICE DESCRIPTOR (").append(dev.size).append(" bytes):\\n").append(hex(dev)).append("\\n\\n")
-                    if (dev.size < 18) throw IllegalStateException("Descritor de dispositivo incompleto.")
-                    val header = readDescriptor(0x80, 0x0200, 0, 9)
-                    if (header.size < 9) throw IllegalStateException("Cabeçalho de configuração incompleto.")
-                    val total = (header[2].toInt() and 255) or ((header[3].toInt() and 255) shl 8)
-                    if (total !in 9..4096) throw IllegalStateException("Tamanho total da configuração inválido: $total")
-                    val config = readDescriptor(0x80, 0x0200, 0, total)
-                    report.append("CONFIGURATION DESCRIPTOR (").append(config.size).append("/").append(total).append(" bytes):\\n").append(hex(config)).append("\\n\\n")
+                    val raw = try { connection.rawDescriptors } catch (e: Exception) { null }
+                    var config = ByteArray(0)
+                    if (raw != null && raw.size >= 18) {
+                        report.append("RAW DESCRIPTORS: ").append(raw.size).append(" bytes recebidos de UsbDeviceConnection.getRawDescriptors().\\n")
+                        report.append(hex(raw)).append("\\n\\n")
+                        var offset = 0
+                        var configStart = -1
+                        var configLength = 0
+                        while (offset + 2 <= raw.size) {
+                            val len = raw[offset].toInt() and 255
+                            val type = raw[offset + 1].toInt() and 255
+                            if (len < 2 || offset + len > raw.size) break
+                            if (type == 0x02 && len >= 9) {
+                                configStart = offset
+                                configLength = (raw[offset + 2].toInt() and 255) or ((raw[offset + 3].toInt() and 255) shl 8)
+                                if (configLength in 9..(raw.size - configStart)) { config = raw.copyOfRange(configStart, configStart + configLength); break }
+                            }
+                            offset += len
+                        }
+                        if (config.isEmpty()) report.append("Não foi possível separar um descritor de configuração completo dos descritores brutos.\\n")
+                    } else {
+                        report.append("getRawDescriptors() não retornou dados suficientes; tentando GET_DESCRIPTOR padrão.\\n")
+                        val dev = controlIn(0x80, 0x0100, 0, 18)
+                        report.append("DEVICE DESCRIPTOR (").append(dev.size).append(" bytes):\\n").append(hex(dev)).append("\\n")
+                        if (dev.size < 18) throw IllegalStateException("Descritor de dispositivo incompleto.")
+                        val header = controlIn(0x80, 0x0200, 0, 9)
+                        if (header.size < 9) throw IllegalStateException("Cabeçalho de configuração incompleto.")
+                        val total = (header[2].toInt() and 255) or ((header[3].toInt() and 255) shl 8)
+                        if (total !in 9..4096) throw IllegalStateException("Tamanho total da configuração inválido: $total")
+                        config = controlIn(0x80, 0x0200, 0, total)
+                    }
+                    if (config.isEmpty()) throw IllegalStateException("Descritor de configuração USB não disponível.")
+                    report.append("CONFIGURATION DESCRIPTOR: ").append(config.size).append(" bytes.\\n").append(hex(config)).append("\\n\\n")
                     var offset = 0
                     var iface = -1
                     val targets = mutableListOf<Pair<Int, Int>>()
@@ -270,11 +294,11 @@ class MainActivity : ComponentActivity() {
                         }
                         offset += len
                     }
-                    if (targets.isEmpty()) report.append("Nenhum tamanho de HID report descriptor encontrado na configuração.\\n")
+                    if (targets.isEmpty()) report.append("Nenhum HID report descriptor anunciado foi localizado.\\n")
                     for ((number, length) in targets.distinctBy { it.first }) {
                         report.append("\\nHID REPORT DESCRIPTOR — interface ").append(number).append(" (").append(length).append(" bytes anunciados)\\n")
                         try {
-                            val bytes = readDescriptor(0x81, 0x2200, number, length)
+                            val bytes = controlIn(0x81, 0x2200, number, length)
                             report.append("Recebidos: ").append(bytes.size).append(" bytes\\n").append(hex(bytes)).append("\\n")
                         } catch (e: Exception) { report.append("Falha nesta interface: ").append(e.message).append("\\n") }
                     }
