@@ -2,6 +2,18 @@ const connection = document.querySelector("#connection");
 const browserMessage = document.querySelector("#browserMessage");
 const connectButton = document.querySelector("#connect");
 const notice = document.querySelector("#browserNotice");
+const batteryValue = document.querySelector("#batteryValue");
+const batteryStatus = document.querySelector("#batteryStatus");
+const batteryState = document.querySelector("#batteryState");
+const batteryFill = document.querySelector("#batteryFill");
+window.addEventListener("x11battery", ({detail}) => {
+  batteryValue.textContent = detail.percent + "%";
+  batteryStatus.textContent = detail.charging ? "O mouse está carregando." : "Nível informado pelo receptor 2.4 GHz.";
+  batteryState.textContent = detail.charging ? "CARREGANDO" : "DESCARREGANDO";
+  batteryFill.style.width = detail.percent + "%";
+  batteryFill.style.background = detail.percent <= 20 ? "#ff7373" : detail.percent <= 50 ? "#e7bd65" : "#55e6a5";
+  batteryFill.parentElement.setAttribute("aria-label", "Bateria " + detail.percent + " por cento");
+});
 
 const VID = 0x1D57;
 const DEVICES = [
