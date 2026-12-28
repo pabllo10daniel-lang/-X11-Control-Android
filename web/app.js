@@ -9,7 +9,8 @@ const DEVICES = [
   { productId: 0xFA55, label: "conexão USB com fio" }
 ];
 
-const dpiDefaults = [400, 800, 1200, 1600, 2400, 3200];
+const dpiDefaults = [800, 1600, 2400, 3200, 5000, 22000];
+const stageColors = [[255,0,0],[0,255,0],[0,0,255],[255,255,0],[0,255,255],[255,0,255]];
 const stages = document.querySelector("#dpiStages");
 dpiDefaults.forEach((dpi, index) => {
   const item = document.createElement("div");
@@ -38,7 +39,24 @@ dpiDefaults.forEach((dpi, index) => {
 });
 
 function showPreviewOnly(setting) {
-  connection.textContent = `${setting}: valor alterado na prévia. Ainda não foi enviado ao mouse.`;
+  try {
+    const dpiValues = [...stages.querySelectorAll("input")].map(input => Number(input.value));
+    const dpiReport = window.X11Protocol.buildDpiReport(dpiValues, 2, false, true, stageColors);
+    const pollingButton = document.querySelector("#polling .selected");
+    const pollingHz = Number(pollingButton?.textContent.replace(" Hz", "")) || 1000;
+    const pollingReport = window.X11Protocol.buildPollingReport(pollingHz);
+    const color = document.querySelector("#lightColor").value;
+    const rgb = [1,3,5].map(i => parseInt(color.slice(i, i+2), 16));
+    const lightingReport = window.X11Protocol.buildLightingReport({red:rgb[0],green:rgb[1],blue:rgb[2]});
+    const valid = window.X11Protocol.validateReport(dpiReport,0x04,56) &&
+      window.X11Protocol.validateReport(pollingReport,0x06,9) &&
+      window.X11Protocol.validateReport(lightingReport,0x05,15);
+    connection.textContent = valid
+      ? `${setting}: relatório de prévia montado e checksum validado. Nenhum dado foi enviado ao mouse.`
+      : "Falha na validação local do relatório. Nenhum dado foi enviado.";
+  } catch (error) {
+    connection.textContent = `Prévia não validada: ${error.message}. Nenhum dado foi enviado.`;
+  }
 }
 
 document.querySelector("#polling").addEventListener("click", (event) => {
@@ -113,6 +131,6 @@ connectButton.addEventListener("click", async () => {
   }
 });
 
-// Nesta fase não abrimos o HID nem enviamos SET_FEATURE/OUTPUT.
+// Builders puros foram adicionados e validados localmente; ainda não abrimos o HID nem enviamos SET_FEATURE/OUTPUT.
 // A próxima etapa depende de validar suporte por plataforma, descritores,
 // semântica dos relatórios e confirmação ACK do protocolo X11.
