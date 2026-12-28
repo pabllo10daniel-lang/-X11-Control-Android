@@ -11,13 +11,13 @@
   <main class="shell">
     <header class="topbar">
       <a class="brand" href="#" aria-label="X11 Araújo início"><span class="brand-mark">X</span><span>X11 <b>ARAÚJO</b><small>WEB CONFIGURATOR</small></span></a>
-      <span class="version">PRÉVIA WEB · 0.1.2</span>
+      <span class="version">WEB · 0.2.0 · LEITURA EXPERIMENTAL</span>
     </header>
     <section class="hero">
       <div>
         <p class="eyebrow">CONTROLE DO SEU MOUSE</p>
         <h1>Seu X11.<br><em>Do seu jeito.</em></h1>
-        <p class="intro">Prévia do configurador Attack Shark X11. A conexão direta depende do suporte HID do navegador e do Android; nesta versão, nenhum comando é enviado ao mouse.</p>
+        <p class="intro">Configurador web em migração a partir do X11 Araújo Android. Esta etapa implementa somente identificação passiva e leitura experimental; gravações continuam bloqueadas até validação física.</p>
         <button id="connect" class="primary"><span class="usb-icon">⌁</span> Conectar mouse</button>
         <p id="connection" class="connection" role="status">Aguardando conexão USB</p>
       </div>
@@ -45,6 +45,7 @@
     <footer><span>X11 ARAÚJO <b>WEB</b></span><span>Projeto independente · Não afiliado à Attack Shark</span></footer>
   </main>
   <script src="./protocol.js"></script>
+  <script src="./hid-transport.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
