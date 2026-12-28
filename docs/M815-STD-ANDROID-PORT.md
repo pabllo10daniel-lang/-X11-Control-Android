@@ -139,3 +139,37 @@ This additional enumeration does not open or claim USB interfaces and does not s
 ### Interpretation of 2.4 GHz InputDevice capture (2026-12-27)
 
 The `UsbManager`/`InputDevice` discrepancy is now narrowed: Android's input subsystem can expose the receiver as external input devices while the app's `UsbManager.deviceList` remains empty. This is not sufficient to conclude that the receiver is Bluetooth, missing, or defective. It is also not sufficient to perform HID control transfers because the passive report contains no USB interface/endpoint descriptors for the receiver. The next engineering step is to investigate safe Android-side discovery/descriptor access for this exact receiver path, without claiming interfaces or interrupting DeX pointer operation. No further user-side third-party USB-info app is required.
+
+
+## Protocol lead from a closely matching Compx platform (2026-12-27)
+
+A public reverse-engineering report for the Redragon M917 GB Pro documents the same OEM IDs observed on this M815-STD test unit:
+
+- Wired: `3554:F55E`
+- 2.4 GHz receiver: `3554:F5D5`, product string `CX 2.4G Wireless Receiver`
+
+Reference: https://github.com/libratbag/libratbag/issues/1854
+
+That report describes a configuration HID collection on interface 1 / usage page `0xFF04`, with:
+- Feature report ID `0x06`, 7 data bytes, used for state reading.
+- Report ID `0x08`, 16 data bytes, used for configuration commands.
+- A 17-byte interrupt-IN notification on endpoint `0x82` for DPI button events.
+
+This is especially interesting because the M815-STD wired capture supplied by the owner also has three HID interfaces, with interface 1 exposing endpoint `0x82` (17-byte interrupt-IN) and interface 2 exposing endpoint `0x83` (7-byte interrupt-IN). The M815-STD's observed VID/PID pair and endpoint topology therefore match this Compx platform reference unusually closely.
+
+**Important limit:** the public report is for an M917 GB Pro, not the M815-STD. Shared OEM IDs and matching endpoint sizes are strong evidence of a related hardware/protocol family, but do not prove identical report descriptors, command semantics, checksums, firmware behavior, or safe write sequences. The M815-STD has no RGB according to Redragon's official product specifications, so M917 lighting commands must not be exposed for this model.
+
+### Next safe engineering step
+
+On the wired M815-STD path (where Android UsbManager did enumerate the device), add an explicitly requested, read-only HID report-descriptor fetch using the standard USB GET_DESCRIPTOR request for the HID report descriptor, first targeting interface 1. This request must:
+- require the normal Android USB permission;
+- use a bounded timeout and a bounded descriptor buffer;
+- not claim or detach any interface;
+- not poll interrupt endpoints;
+- not send SET_REPORT, SET_FEATURE, or any vendor-specific OUT transfer;
+- log the raw descriptor bytes and parsed usage pages/report IDs;
+- fail closed if the interface/descriptor cannot be read.
+
+The 2.4 GHz receiver currently appears only through Android InputDevice on the friend's Samsung DeX capture, not UsbManager. Do not attempt a control transfer to it until Android exposes a USB device handle. The passive app now labels the exact observed external receiver VID/PID `3554:F5D5`; it still sends no commands.
+
+The next user test should therefore be a read-only descriptor capture in **wired USB-C mode**, not another generic USB-info app and not another 2.4 GHz enumeration attempt. Only after comparing the M815-STD descriptor with the M917 reference should we implement a read-only Feature Report `0x06` probe. No writes are authorized at this stage.
