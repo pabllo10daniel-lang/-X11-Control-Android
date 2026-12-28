@@ -2,6 +2,8 @@ package com.pabllo.x11control
 
 import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
+import android.os.Build
+import android.view.InputDevice
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,21 +24,25 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 
 /**
- * Model-neutral, passive USB enumeration. This intentionally does not open the
- * device, request permission, claim interfaces, poll endpoints, or send HID reports.
+ * Model-neutral, passive diagnostics. USB descriptors and Android input-device
+ * metadata are read without opening devices, requesting permission, claiming
+ * interfaces, polling endpoints, or sending HID reports.
  */
 object UsbDiagnostics {
     fun buildReport(devices: List<UsbDevice>): String = buildString {
         appendLine("X11 ARAÚJO — DIAGNÓSTICO USB PASSIVO")
-        appendLine("Dispositivos encontrados: ${devices.size}")
+        appendLine("Dispositivos USB encontrados: ${devices.size}")
         appendLine("Nenhuma interface foi reservada e nenhum comando foi enviado.")
         appendLine()
+
         if (devices.isEmpty()) {
-            appendLine("Nenhum dispositivo USB foi listado pelo Android.")
-            appendLine("Confira o hub/OTG e se o receptor ou cabo está conectado.")
+            appendLine("Nenhum dispositivo USB foi listado por UsbManager.")
+            appendLine("A lista abaixo consulta separadamente os dispositivos de entrada reconhecidos pelo Android.")
+            appendLine()
         }
+
         devices.forEachIndexed { deviceIndex, device ->
-            appendLine("DISPOSITIVO ${deviceIndex + 1}")
+            appendLine("DISPOSITIVO USB ${deviceIndex + 1}")
             appendLine("VID:PID = %04X:%04X".format(device.vendorId, device.productId))
             appendLine("Nome interno: ${device.deviceName}")
             appendLine("Fabricante: ${device.manufacturerName ?: "(não informado pelo Android)"}")
@@ -64,6 +70,26 @@ object UsbDiagnostics {
             }
             appendLine()
         }
+
+        val inputIds = InputDevice.getDeviceIds()
+        appendLine("DISPOSITIVOS DE ENTRADA RECONHECIDOS PELO ANDROID: ${inputIds.size}")
+        appendLine("Esta lista é independente de UsbManager; um item aqui não prova sozinho que seja USB.")
+        if (inputIds.isEmpty()) {
+            appendLine("Nenhum dispositivo de entrada foi retornado pelo Android.")
+        }
+        inputIds.forEachIndexed { index, id ->
+            val input = InputDevice.getDevice(id) ?: return@forEachIndexed
+            val external = if (Build.VERSION.SDK_INT >= 29) input.isExternal.toString() else "não disponível nesta versão"
+            appendLine("ENTRADA ${index + 1}")
+            appendLine("ID Android: ${input.id}")
+            appendLine("Nome: ${input.name}")
+            appendLine("Descriptor: ${input.descriptor}")
+            appendLine("VID:PID: %04X:%04X".format(input.vendorId, input.productId))
+            appendLine("Fontes: 0x%08X".format(input.sources))
+            appendLine("Externo: ${external}")
+            appendLine("Tipo de teclado: ${input.keyboardType}")
+            appendLine()
+        }
     }
 }
 
@@ -80,7 +106,7 @@ fun UsbDiagnosticsScreen(
     ) {
         Text("DIAGNÓSTICO USB", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Leitura passiva: não abre o dispositivo, não assume o controle do mouse e não envia comandos. O cursor do DeX deve continuar funcionando.",
+            "Leitura passiva: consulta descritores USB e a lista de entradas do Android. Não abre o dispositivo, não assume o controle do mouse e não envia comandos.",
             style = MaterialTheme.typography.bodyMedium
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -90,7 +116,7 @@ fun UsbDiagnosticsScreen(
         }
         Card(modifier = Modifier.fillMaxWidth().weight(1f)) {
             Text(
-                text = report.ifBlank { "Toque em Atualizar para listar os dispositivos USB conectados." },
+                text = report.ifBlank { "Toque em Atualizar para listar os dispositivos USB e de entrada." },
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
                 style = MaterialTheme.typography.bodySmall
             )
