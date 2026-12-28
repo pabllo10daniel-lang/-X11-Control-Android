@@ -95,13 +95,13 @@ const isAndroid = /Android/i.test(navigator.userAgent);
 if (!secure) {
   browserMessage.textContent = "Abra o site por HTTPS. APIs de hardware exigem um contexto seguro.";
 } else if (!supportsWebHid && isAndroid) {
-  browserMessage.textContent = "Este Android/navegador não disponibiliza WebHID. A interface abre, mas não consegue conversar diretamente com o X11 neste aparelho. O APK continua sendo a alternativa.";
+  browserMessage.textContent = "Este Android/navegador não disponibiliza WebHID. A página pode abrir, mas o navegador não oferece o canal HID necessário para controlar o mouse. Nenhuma instalação alternativa é presumida.";
   notice.classList.add("warning");
 } else if (!supportsWebHid) {
   browserMessage.textContent = "WebHID não está disponível. Use um navegador Chromium compatível em computador.";
   notice.classList.add("warning");
 } else {
-  browserMessage.textContent = "WebHID está disponível. Podemos selecionar o dispositivo e inspecionar seus descritores; isso ainda não confirma o modelo nem o protocolo.";
+  browserMessage.textContent = "WebHID está disponível. A próxima etapa é uma leitura passiva do receptor; nenhuma configuração será gravada nesta versão.";
 }
 
 function describeCollections(device) {
@@ -114,40 +114,44 @@ function describeCollections(device) {
 }
 
 connectButton.addEventListener("click", async () => {
-  if (!secure) {
-    connection.textContent = "Conexão bloqueada: abra esta página em HTTPS.";
+  if (!secure || !supportsWebHid) {
+    connection.textContent = !secure
+      ? "Conexão indisponível: abra a página por HTTPS."
+      : "WebHID não está disponível neste navegador. Nenhum acesso ao hardware foi tentado.";
     return;
   }
-  if (!supportsWebHid) {
-    connection.textContent = isAndroid
-      ? "WebHID não está disponível neste Android/navegador. Nenhum acesso USB foi tentado e nenhum comando foi enviado."
-      : "Este navegador não oferece WebHID. Nenhum comando foi enviado.";
-    return;
-  }
-
   connectButton.disabled = true;
   try {
-    const devices = await navigator.hid.requestDevice({
-      filters: DEVICES.map(({ productId }) => ({ vendorId: VID, productId }))
-    });
-    if (!devices.length) {
-      connection.textContent = "Nenhum dispositivo foi selecionado.";
-      return;
-    }
-
+    const devices = await navigator.hid.requestDevice({filters:[{vendorId:VID,productId:0xFA60}]});
+    if (!devices.length) { connection.textContent = "Nenhum receptor foi selecionado."; return; }
     const device = devices[0];
-    const kind = DEVICES.find((item) => item.productId === device.productId)?.label || "dispositivo USB";
-    const collections = describeCollections(device);
-    connection.textContent =
-      `${device.productName || "Dispositivo HID"} selecionado (${kind}; VID ${device.vendorId.toString(16)} / PID ${device.productId.toString(16)}). ` +
-      `${collections || "O navegador não expôs coleções HID."} Nenhuma interface foi aberta e nenhum relatório/comando foi enviado. A seleção ainda não confirma que é um Attack Shark X11.`;
-  } catch (error) {
-    connection.textContent = error.name === "NotFoundError"
-      ? "Seleção cancelada."
-      : `Não foi possível selecionar o dispositivo: ${error.message}`;
-  } finally {
-    connectButton.disabled = false;
-  }
+    connection.textContent = "Receptor selecionado. Conferindo descritores HID...";
+    window.X11HidTransport.checkDevice(device);
+    connection.textContent = "Descritores compatíveis. Mova o mouse para gerar o evento passivo 03 55...";
+    const result = await window.X11HidTransport.inspect(device);
+    if (!result.identified) { connection.textContent = result.message; return; }
+    const p=window.X11Protocol;
+    const dpi=result.reports[0x04] && p.decodeDpiReport(result.reports[0x04]);
+    const polling=result.reports[0x06] && p.decodePollingReport(result.reports[0x06]);
+    const lighting=result.reports[0x05] && p.decodeLightingReport(result.reports[0x05]);
+    const version=result.reports[0x0B];
+    const lines=[
+      "Modelo identificado por evento passivo 03 55.",
+      "Firmware: "+(version?Array.from(version.slice(1,4)).map(v=>v.toString(16).padStart(2,"0")).join(" "):"não lido"),
+      "Polling: "+(polling?polling+" Hz":"não validado"),
+      "DPI: "+(dpi?dpi.stages.join(" / ")+" · ativo "+dpi.activeStage:"não validado"),
+      "Angle Snap: "+(dpi?(dpi.angleSnap?"ligado":"desligado"):"não lido"),
+      "Ripple Control: "+(dpi?(dpi.rippleControl?"ligado":"desligado"):"não lido"),
+      "Iluminação: "+(lighting?["Desligada","Fixa","Respiração","Neon","Ciclo de cores","DPI fixo","DPI respirando"][lighting.mode]:"não validada"),
+      "RGB: "+(lighting?[lighting.red,lighting.green,lighting.blue].join(", "):"não lido"),
+      "Brilho/velocidade/debounce: "+(lighting?lighting.brightness+"/8 · "+lighting.speed+"/8 · "+lighting.debounce+" ms":"não lido"),
+      "Nenhuma configuração foi alterada."
+    ];
+    if(result.errors.length) lines.push("Avisos: "+result.errors.join(" | "));
+    connection.textContent=lines.join("\n");
+  } catch(error) {
+    connection.textContent="Leitura interrompida com segurança: "+(error.message||error.name)+". Nenhuma configuração foi enviada.";
+  } finally { connectButton.disabled=false; }
 });
 
 // Builders puros foram adicionados e validados localmente; ainda não abrimos o HID nem enviamos SET_FEATURE/OUTPUT.
