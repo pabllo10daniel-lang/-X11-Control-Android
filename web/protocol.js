@@ -204,7 +204,10 @@
       if (dpi<50 || dpi>22000) return null;
       stages.push(dpi);
     }
-    return {stages,activeStage,angleSnap:(report[3]&1)!==0,rippleControl:(report[4]&1)!==0};
+    const colors = Array.from({length:6}, (_, index) => [
+      report[25 + index * 3], report[26 + index * 3], report[27 + index * 3]
+    ]);
+    return {stages,activeStage,angleSnap:(report[3]&1)!==0,rippleControl:(report[4]&1)!==0,colors};
   }
 
   window.X11Protocol = Object.freeze({checksum,dpiToStep,encodeStep,buildDpiReport,buildPollingReport,buildLightingReport,buildButtonMapReport,validateButtonMapReport,readRequest,validateReport,decodePollingReport,decodeLightingReport,decodeDpiReport});
