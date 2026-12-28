@@ -1,11 +1,12 @@
 # X11 Araújo Web — compatibilidade e plano de transporte
 
-## Estado desta etapa — 0.2.0 experimental
+## Estado desta etapa — 0.3.0 — prévia expandida, leitura experimental
 
 O projeto começou a migrar o comportamento do aplicativo Android existente para a Web. A interface ainda não tem paridade visual/funcional completa e não está pronta para gravação.
 
 Arquivos:
-- `protocol.js`: builders e validadores puros, além de decodificadores de DPI, polling e iluminação com verificação de checksum.
+- `protocol.js`: builders/validadores locais para DPI, polling, iluminação e mapeamento de botões; decodificadores de DPI, polling e iluminação com verificação de checksum.
+- A interface inclui prévias de estágio DPI ativo, Angle Snap, Ripple Control, efeitos RGB, cor, brilho, velocidade, debounce, temporizadores e cinco botões configuráveis. Essas prévias não são aplicadas ao hardware.
 - `hid-transport.js`: transporte WebHID experimental, somente leitura.
 - `app.js`: seleção do receptor, confirmação passiva e apresentação de leituras validadas.
 - `index.html`: carrega os módulos na ordem necessária.
@@ -44,10 +45,10 @@ WebUSB não é um substituto garantido: o dispositivo aparece como HID e o siste
 
 - [x] Base de leitura HID experimental e validação de dados lidos.
 - [x] Decodificação de DPI, polling e iluminação no JavaScript.
-- [ ] Replicar integralmente os controles de DPI, estágio ativo, Angle Snap e Ripple Control.
-- [ ] Replicar modos RGB, cor, brilho, velocidade, debounce e temporizadores.
-- [ ] Replicar mapeamento dos cinco botões.
-- [ ] Replicar diagnóstico e leitura pontual de bateria, quando suportados pelo navegador.
+- [x] Prévia dos controles de DPI, estágio ativo, Angle Snap e Ripple Control (sem gravação).
+- [x] Prévia dos modos RGB, cor, brilho, velocidade, debounce e temporizadores (sem gravação).
+- [x] Prévia do mapeamento dos cinco botões (sem gravação).
+- [x] Indicador visual de bateria preparado para eventos passivos; leitura física ainda não verificada no navegador.
 - [ ] Testar o handshake e as leituras em receptor físico.
 - [ ] Implementar gravação somente após confirmação do transporte, ACK e releitura idêntica.
 - [ ] Verificar deploy HTTPS e compatibilidade em cada aparelho antes de anunciar o site como funcional.
