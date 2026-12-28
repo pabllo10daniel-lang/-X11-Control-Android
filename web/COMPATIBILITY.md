@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-A branch `web/x11-araujo-web-prototype` contém a interface inicial e a detecção de capacidades do navegador. A interface é uma prévia: os campos de DPI, polling e iluminação ainda não gravam no mouse.
+A branch `web/x11-araujo-web-prototype` contém a interface inicial e a detecção de capacidades do navegador. A interface continua sendo uma prévia, mas agora contém um módulo puro `protocol.js` que monta relatórios DPI (0x04), polling (0x06) e iluminação (0x05), calcula os checksums e valida os tamanhos/cabeçalhos. Testes internos executam ao abrir a página. Esses relatórios são apenas gerados localmente: não são enviados ao mouse.
 
 ## Identificadores conhecidos no projeto Android
 
@@ -22,7 +22,7 @@ O Galaxy S10 Plus usado no projeto está em Android 12. Portanto, a interface we
 
 WebUSB não é um substituto garantido: o dispositivo aparece como HID e o sistema pode manter a interface reivindicada pelo driver de mouse. Não se deve tentar contornar proteções do navegador nem destacar a interface do driver.
 
-## Próximas etapas
+## Progresso do protocolo Web\n\n- [x] Tabela de códigos do sensor e conversão DPI copiada da implementação de referência sob licença MIT.\n- [x] Montagem do relatório DPI de 56 bytes, com seis estágios ativos, duas posições ocultas desativadas e checksum.\n- [x] Montagem do relatório polling de 9 bytes.\n- [x] Montagem do relatório iluminação de 15 bytes.\n- [x] Validação local de cabeçalho, tamanho e checksum; testes básicos no carregamento da página.\n- [ ] Confirmar no navegador os descritores e coleções reais do receptor.\n- [ ] Implementar leitura de feature reports e validar handshake/ACK no navegador compatível.\n- [ ] Somente então implementar gravação com confirmação e releitura.\n\nA implementação de referência pública descreve o protocolo e está licenciada sob MIT; o port Web foi escrito para este projeto, sem copiar a aplicação oficial.\n\n## Próximas etapas
 
 1. Executar detecção de `isSecureContext` e `navigator.hid` no navegador real.
 2. Em navegador compatível, pedir seleção explícita do VID/PID e inspecionar coleções/IDs de relatório sem abrir a interface nem enviar comandos.
